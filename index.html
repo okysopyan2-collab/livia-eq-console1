@@ -242,8 +242,8 @@
       flex: 1;
       min-height: 0;
       display: grid;
-      grid-template-columns: repeat(7, minmax(66px, 1fr));
-      gap: 5px;
+      grid-template-columns: repeat(10, minmax(56px, 1fr));
+      gap: 4px;
       background: var(--bg-rack);
       border: 1px solid var(--border);
       border-radius: 6px;
@@ -255,7 +255,7 @@
       background: linear-gradient(180deg, #18202b, #0e131b);
       border: 1px solid var(--border);
       border-radius: 6px;
-      padding: 4px;
+      padding: 4px 3px;
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -263,11 +263,16 @@
       gap: 3px;
     }
 
+    .mix-strip.master-strip {
+      background: linear-gradient(180deg, #24181e, #120d12);
+      border-color: rgba(239, 68, 68, 0.45);
+    }
+
     .mix-strip.selected { border-color: var(--cyan); box-shadow: inset 0 0 0 1px rgba(34, 211, 238, 0.4); }
-    .strip-btn { width: 100%; padding: 2px 0; font-size: 0.5rem; font-weight: 800; border-radius: 3px; background: #0d1219; }
+    .strip-btn { width: 100%; padding: 2px 0; font-size: 0.48rem; font-weight: 800; border-radius: 3px; background: #0d1219; }
     .strip-btn.sel-active { border-color: var(--cyan); color: var(--cyan); background: rgba(34, 211, 238, 0.14); }
     .strip-btn.ch-on { border-color: rgba(34, 197, 94, 0.5); color: #86efac; }
-    .strip-ch-lbl { font-size: 0.54rem; font-weight: 900; }
+    .strip-ch-lbl { font-size: 0.5rem; font-weight: 900; white-space: nowrap; }
 
     .strip-center {
       flex: 1;
@@ -276,18 +281,18 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      gap: 6px;
+      gap: 4px;
       padding: 2px 0;
     }
 
     .strip-vu-col { display: flex; flex-direction: column; align-items: center; height: 100%; gap: 2px; }
-    .strip-vu-txt { font-size: 0.42rem; font-weight: 700; color: var(--muted); }
+    .strip-vu-txt { font-size: 0.4rem; font-weight: 700; color: var(--muted); }
     .strip-vu-bar { flex: 1; width: 5px; background: #06090e; border: 1px solid #222c3c; border-radius: 2px; padding: 1px; display: flex; align-items: flex-end; }
     .strip-vu-fill { width: 100%; height: 12%; background: linear-gradient(to top, var(--green) 0%, var(--green) 68%, var(--amber) 86%, var(--red) 100%); transition: height 50ms linear; }
-    .strip-readout { font-size: 0.58rem; font-weight: 800; color: #f8fafc; }
+    .strip-readout { font-size: 0.52rem; font-weight: 800; color: #f8fafc; white-space: nowrap; }
 
     /* HARDWARE FADER */
-    .hw-fader { position: relative; width: 24px; height: 100%; touch-action: none; cursor: ns-resize; display: flex; align-items: center; justify-content: center; }
+    .hw-fader { position: relative; width: 22px; height: 100%; touch-action: none; cursor: ns-resize; display: flex; align-items: center; justify-content: center; }
     .hw-track { position: relative; width: 5px; height: 100%; background: #05070a; border: 1px solid #2b3546; border-radius: 3px; }
     .hw-track-fill { position: absolute; bottom: 0; left: 0; right: 0; height: 50%; background: var(--cyan); border-radius: 2px; pointer-events: none; }
     .hw-ticks { position: absolute; inset: 4px -6px; background-image: repeating-linear-gradient(to bottom, rgba(148, 163, 184, 0.32) 0px, rgba(148, 163, 184, 0.32) 1px, transparent 1px, transparent 8px); pointer-events: none; }
@@ -296,8 +301,8 @@
       position: absolute;
       left: 50%;
       transform: translate(-50%, -50%);
-      width: 22px;
-      height: 13px;
+      width: 20px;
+      height: 12px;
       border-radius: 2px;
       background: linear-gradient(180deg, #94a3b8 0%, #475569 45%, #1e293b 55%, #64748b 100%);
       border: 1px solid #090c10;
@@ -308,7 +313,7 @@
       pointer-events: none;
     }
 
-    .hw-cap::after { content: ''; width: 15px; height: 2px; background: #f8fafc; border-radius: 1px; }
+    .hw-cap::after { content: ''; width: 14px; height: 2px; background: #f8fafc; border-radius: 1px; }
 
     /* EQ 30 */
     .sub-bar { background: var(--bg-rack); border: 1px solid var(--border); border-radius: 5px; padding: 3px 8px; display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-shrink: 0; overflow-x: auto; }
@@ -673,16 +678,19 @@
     ];
 
     const MIXER_STRIPS = [
-      { id: 'graphic', label: 'GRAPHIC', color: '#22d3ee', min: 0, max: 120, step: 1, val: 100, unit: '%', on: true },
-      { id: 'param', label: 'PARAM', color: '#f59e0b', min: 0, max: 120, step: 1, val: 100, unit: '%', on: true },
-      { id: 'xover', label: 'XOVER', color: '#f59e0b', min: 0, max: 120, step: 1, val: 100, unit: '%', on: true },
-      { id: 'low', label: 'LOW', color: '#22c55e', min: -12, max: 12, step: 0.5, val: 1.0, unit: ' dB', on: true },
-      { id: 'mid', label: 'MID', color: '#3b82f6', min: -12, max: 12, step: 0.5, val: 0.5, unit: ' dB', on: true },
-      { id: 'high', label: 'HIGH', color: '#a855f7', min: -12, max: 12, step: 0.5, val: 0.5, unit: ' dB', on: true },
-      { id: 'bass', label: 'BASS', color: '#22d3ee', min: 0, max: 12, step: 0.5, val: 3.5, unit: ' dB', on: true }
+      { id: 'graphic', label: 'GRAPHIC', color: '#22d3ee', min: 0, max: 120, step: 1, val: 100, unit: '%', on: true, isMaster: false },
+      { id: 'param', label: 'PARAM', color: '#f59e0b', min: 0, max: 120, step: 1, val: 100, unit: '%', on: true, isMaster: false },
+      { id: 'xover', label: 'XOVER', color: '#f59e0b', min: 0, max: 120, step: 1, val: 100, unit: '%', on: true, isMaster: false },
+      { id: 'low', label: 'LOW', color: '#22c55e', min: -12, max: 12, step: 0.5, val: 1.0, unit: ' dB', on: true, isMaster: false },
+      { id: 'mid', label: 'MID', color: '#3b82f6', min: -12, max: 12, step: 0.5, val: 0.5, unit: ' dB', on: true, isMaster: false },
+      { id: 'high', label: 'HIGH', color: '#a855f7', min: -12, max: 12, step: 0.5, val: 0.5, unit: ' dB', on: true, isMaster: false },
+      { id: 'bass', label: 'BASS', color: '#22d3ee', min: 0, max: 12, step: 0.5, val: 3.5, unit: ' dB', on: true, isMaster: false },
+      { id: 'chL', label: 'L', color: '#22c55e', min: -24, max: 12, step: 0.5, val: 0, unit: ' dB', on: true, isMaster: false },
+      { id: 'chR', label: 'R', color: '#f59e0b', min: -24, max: 12, step: 0.5, val: 0, unit: ' dB', on: true, isMaster: false },
+      { id: 'master', label: 'MASTER', color: '#ef4444', min: -24, max: 12, step: 0.5, val: 0, unit: ' dB', on: true, isMaster: true }
     ];
 
-    const STORAGE_KEY = 'livia_console_presets_v4';
+    const STORAGE_KEY = 'livia_console_presets_v5';
     const audio = new Audio();
     audio.crossOrigin = 'anonymous';
 
@@ -808,6 +816,29 @@
       }
     }
 
+    function syncLrMasterDisplays() {
+      const chLStrip = mixState[7];
+      const chRStrip = mixState[8];
+      const masterStrip = mixState[9];
+      const mGainDb = (dspEnabled && !bypassedModules.mixer && masterStrip?.on) ? masterStrip.val : 0;
+
+      const effL = ((dspEnabled && !bypassedModules.mixer && chLStrip?.on) ? chLStrip.val : 0) + mGainDb;
+      const effR = ((dspEnabled && !bypassedModules.mixer && chRStrip?.on) ? chRStrip.val : 0) + mGainDb;
+
+      if (masterCtrlL && masterCtrlR) {
+        masterCtrlL.setValue(Math.max(-24, Math.min(12, effL)), true);
+        masterCtrlR.setValue(Math.max(-24, Math.min(12, effR)), true);
+        document.getElementById('volLText').textContent = `${fmtDb(masterCtrlL.getValue())} dB`;
+        document.getElementById('volRText').textContent = `${fmtDb(masterCtrlR.getValue())} dB`;
+      }
+
+      if (ctx && gainL && gainR) {
+        const t = ctx.currentTime;
+        gainL.gain.setTargetAtTime(dbToGain(effL), t, 0.02);
+        gainR.gain.setTargetAtTime(dbToGain(effR), t, 0.02);
+      }
+    }
+
     function buildMixerStrips() {
       const grid = document.getElementById('mixerStripsGrid');
       grid.innerHTML = '';
@@ -816,7 +847,7 @@
 
       mixState.forEach((st, idx) => {
         const card = document.createElement('div');
-        card.className = `mix-strip ${idx === selectedMixIdx ? 'selected' : ''}`;
+        card.className = `mix-strip ${st.isMaster ? 'master-strip' : ''} ${idx === selectedMixIdx ? 'selected' : ''}`;
 
         const selBtn = document.createElement('button');
         selBtn.className = `strip-btn ${idx === selectedMixIdx ? 'sel-active' : ''}`;
@@ -861,7 +892,7 @@
           max: st.max,
           step: st.step,
           value: st.val,
-          isMaster: false,
+          isMaster: st.isMaster,
           fillColor: st.color,
           onChange: (v) => {
             st.val = v;
@@ -879,6 +910,7 @@
     }
 
     function updateMixerAudio() {
+      syncLrMasterDisplays();
       if (!ctx) return;
       const t = ctx.currentTime;
       const active = dspEnabled && !bypassedModules.mixer;
@@ -1226,7 +1258,8 @@
         updateLedRow('peakLedBar', peakPct);
 
         mixVuFills.forEach((el, i) => {
-          const bin = dL[(i * 6 + 1) % dL.length] || avgL;
+          const srcArr = i === 8 ? dR : dL;
+          const bin = srcArr[(i * 6 + 1) % srcArr.length] || avgL;
           const vPct = audio.paused ? 8 : Math.max(8, Math.min(100, Math.round((bin / 170) * 100)));
           el.style.height = `${vPct}%`;
         });
@@ -1493,26 +1526,22 @@
     masterCtrlL = createHardwareFader(document.getElementById('faderVolL'), {
       min: -24, max: 12, step: 0.5, value: 0, isMaster: true,
       onChange: (v) => {
-        document.getElementById('volLText').textContent = `${fmtDb(v)} dB`;
-        if (gainL && ctx) gainL.gain.setTargetAtTime(dbToGain(v), ctx.currentTime, 0.02);
-        if (linkLR) {
-          masterCtrlR.setValue(v, true);
-          document.getElementById('volRText').textContent = `${fmtDb(v)} dB`;
-          if (gainR && ctx) gainR.gain.setTargetAtTime(dbToGain(v), ctx.currentTime, 0.02);
-        }
+        mixState[7].val = v;
+        mixFaderCtrls[7]?.setValue(v, true);
+        const readoutL = document.querySelectorAll('#mixerStripsGrid .strip-readout')[7];
+        if (readoutL) readoutL.textContent = fmtStripVal(mixState[7], v);
+        syncLrMasterDisplays();
       }
     });
 
     masterCtrlR = createHardwareFader(document.getElementById('faderVolR'), {
       min: -24, max: 12, step: 0.5, value: 0, isMaster: true,
       onChange: (v) => {
-        document.getElementById('volRText').textContent = `${fmtDb(v)} dB`;
-        if (gainR && ctx) gainR.gain.setTargetAtTime(dbToGain(v), ctx.currentTime, 0.02);
-        if (linkLR) {
-          masterCtrlL.setValue(v, true);
-          document.getElementById('volLText').textContent = `${fmtDb(v)} dB`;
-          if (gainL && ctx) gainL.gain.setTargetAtTime(dbToGain(v), ctx.currentTime, 0.02);
-        }
+        mixState[8].val = v;
+        mixFaderCtrls[8]?.setValue(v, true);
+        const readoutR = document.querySelectorAll('#mixerStripsGrid .strip-readout')[8];
+        if (readoutR) readoutR.textContent = fmtStripVal(mixState[8], v);
+        syncLrMasterDisplays();
       }
     });
 
@@ -1584,10 +1613,6 @@
       if (!p) return;
 
       ['L', 'R'].forEach((ch) => (p[ch] || []).forEach((v, i) => faderCtrls[ch][i]?.setValue(v, true)));
-      masterCtrlL.setValue(p.volL ?? 0, true);
-      masterCtrlR.setValue(p.volR ?? 0, true);
-      document.getElementById('volLText').textContent = `${fmtDb(p.volL ?? 0)} dB`;
-      document.getElementById('volRText').textContent = `${fmtDb(p.volR ?? 0)} dB`;
 
       if (Array.isArray(p.paramPoints) && p.paramPoints.length) {
         paramPoints = p.paramPoints.map((pt) => ({ ...pt }));
@@ -1599,13 +1624,13 @@
         p.mbcState.forEach((b, i) => { mbcState[i] = { ...mbcState[i], ...b }; });
       }
       if (Array.isArray(p.mixState) && p.mixState.length === mixState.length) {
-        p.mixState.forEach((m, i) => {
-          mixState[i] = { ...mixState[i], ...m };
-          mixFaderCtrls[i]?.setValue(mixState[i].val, true);
-        });
-        buildMixerStrips();
+        p.mixState.forEach((m, i) => { mixState[i] = { ...mixState[i], ...m }; });
+      } else {
+        if (typeof p.volL === 'number') mixState[7].val = p.volL;
+        if (typeof p.volR === 'number') mixState[8].val = p.volR;
       }
 
+      buildMixerStrips();
       limiterOn = p.limiterOn !== undefined ? Boolean(p.limiterOn) : true;
       trebleSoftOn = Boolean(p.trebleSoftOn);
       mbcMasterOn = p.mbcMasterOn !== undefined ? Boolean(p.mbcMasterOn) : true;
@@ -1644,6 +1669,7 @@
     refreshPresets();
     refreshPointUI();
     refreshDynamicsUI();
+    syncLrMasterDisplays();
     drawMiniEqGraph();
   </script>
 </body>
