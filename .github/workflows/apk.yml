@@ -20,15 +20,13 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - uses: android-actions/setup-android@v3
-
       - name: Build Cordova APK
         run: |
           npm install -g cordova
           cordova create app com.livia.eq "Livia EQ Console"
           cp index.html app/www/index.html
           cd app
-          cordova platform add android --no-telemetry
+          cordova platform add android@13.0.0 --no-telemetry
           cordova build android
 
       - name: Upload APK
