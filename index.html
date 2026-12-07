@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Digital Sound Console • 30-Band Stereo EQ</title>
+  <title>Livia EQ Premium • 30-Band + SUB LAB</title>
   <style>
     :root {
       --bg-body: #07090d;
@@ -36,7 +36,6 @@
       gap: 6px;
     }
 
-    /* Top Rack Header */
     .top-rack {
       background: linear-gradient(180deg, #19212e, #0e131b);
       border: 1px solid var(--border);
@@ -69,7 +68,7 @@
     }
 
     .brand-main {
-      font-size: 0.86rem;
+      font-size: 0.84rem;
       font-weight: 800;
       color: #ffffff;
     }
@@ -78,7 +77,7 @@
       background: rgba(34, 197, 94, 0.14);
       border: 1px solid rgba(34, 197, 94, 0.45);
       color: #86efac;
-      font-size: 0.62rem;
+      font-size: 0.6rem;
       font-weight: 800;
       padding: 3px 8px;
       border-radius: 999px;
@@ -91,13 +90,13 @@
       flex-wrap: wrap;
     }
 
-    button, .pick-audio {
+    button, .pick-audio, select {
       background: #18202c;
       color: var(--text);
       border: 1px solid var(--border);
       border-radius: 5px;
-      padding: 4px 8px;
-      font-size: 0.64rem;
+      padding: 4px 7px;
+      font-size: 0.62rem;
       font-weight: 700;
       cursor: pointer;
     }
@@ -114,11 +113,66 @@
       color: var(--cyan);
     }
 
+    button.on {
+      border-color: var(--green);
+      background: rgba(34, 197, 94, 0.16);
+      color: #86efac;
+    }
+
+    button.warn-on {
+      border-color: var(--amber);
+      background: rgba(245, 158, 11, 0.16);
+      color: #fde68a;
+    }
+
     input[type="file"] {
       display: none;
     }
 
-    /* Sub-bar EQ 30 L/R & LINK L/R */
+    /* Modul SUB LAB, Limiter, Spasial 8D & Preset */
+    .lab-bar {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 5px 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 0.62rem;
+    }
+
+    .lab-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .sub-control {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: #0c1017;
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 2px 6px;
+    }
+
+    .sub-slider {
+      width: 68px;
+      accent-color: var(--cyan);
+      cursor: pointer;
+    }
+
+    .preset-controls {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+
     .sub-bar {
       background: var(--bg-panel);
       border: 1px solid var(--border);
@@ -129,7 +183,7 @@
       justify-content: space-between;
       gap: 8px;
       flex-wrap: wrap;
-      font-size: 0.64rem;
+      font-size: 0.62rem;
     }
 
     .sub-left {
@@ -145,28 +199,15 @@
       margin-right: 4px;
     }
 
-    .pill-btn {
-      padding: 2px 7px;
-      font-size: 0.6rem;
-      border-radius: 4px;
-    }
-
-    .pill-btn.on {
-      border-color: var(--green);
-      background: rgba(34, 197, 94, 0.16);
-      color: #86efac;
-    }
-
-    /* Main Stereo EQ Console Area */
     .console-main {
       display: grid;
-      grid-template-columns: 58px 1fr 58px;
+      grid-template-columns: 56px 1fr 56px;
       gap: 6px;
       background: var(--bg-panel);
       border: 1px solid var(--border);
       border-radius: 7px;
       padding: 6px;
-      min-height: 330px;
+      min-height: 310px;
     }
 
     .side-vol {
@@ -187,13 +228,13 @@
     }
 
     .vol-title {
-      font-size: 0.72rem;
+      font-size: 0.7rem;
       font-weight: 900;
       color: #ffffff;
     }
 
     .vol-sub {
-      font-size: 0.5rem;
+      font-size: 0.48rem;
       color: var(--muted);
       font-weight: 700;
     }
@@ -203,13 +244,13 @@
       align-items: center;
       justify-content: center;
       gap: 3px;
-      height: 170px;
+      height: 160px;
       width: 100%;
     }
 
     .side-meter {
       width: 6px;
-      height: 150px;
+      height: 145px;
       background: #070a0f;
       border: 1px solid var(--border);
       border-radius: 3px;
@@ -227,8 +268,8 @@
     }
 
     .side-fader-box {
-      width: 24px;
-      height: 155px;
+      width: 22px;
+      height: 150px;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -237,7 +278,7 @@
     input[type="range"].vol-slider {
       -webkit-appearance: none;
       appearance: none;
-      width: 145px;
+      width: 140px;
       height: 22px;
       background: transparent;
       transform: rotate(-90deg);
@@ -262,13 +303,12 @@
     }
 
     .vol-val {
-      font-size: 0.62rem;
+      font-size: 0.6rem;
       font-weight: 800;
       color: var(--cyan);
       text-align: center;
     }
 
-    /* 30-Band L & R Stack */
     .bands-stack {
       display: flex;
       flex-direction: column;
@@ -325,7 +365,7 @@
     }
 
     .band-fader-wrap {
-      height: 82px;
+      height: 78px;
       width: 100%;
       display: flex;
       align-items: center;
@@ -335,7 +375,7 @@
     input[type="range"].band-slider {
       -webkit-appearance: none;
       appearance: none;
-      width: 76px;
+      width: 72px;
       height: 18px;
       background: transparent;
       transform: rotate(-90deg);
@@ -394,17 +434,39 @@
     </div>
   </div>
 
+  <!-- SUB LAB, Limiter, Spasial 8D & Simpan Preset -->
+  <div class="lab-bar">
+    <div class="lab-group">
+      <div class="sub-control">
+        <button id="subLabBtn">SUB LAB: OFF</button>
+        <input id="subGainSlider" class="sub-slider" type="range" min="0" max="12" step="0.5" value="3.5" />
+        <span id="subGainVal">+3.5 dB</span>
+      </div>
+
+      <button id="limiterBtn" class="on">LIMITER: ON</button>
+      <button id="spatial8dBtn">8D SPASIAL: OFF</button>
+    </div>
+
+    <div class="preset-controls">
+      <button id="savePresetBtn" class="cyan">Simpan Preset</button>
+      <select id="presetSelect">
+        <option value="">-- Pilih Preset Tersimpan --</option>
+      </select>
+      <button id="loadPresetBtn">Pakai</button>
+      <button id="delPresetBtn">Hapus</button>
+    </div>
+  </div>
+
   <div class="sub-bar">
     <div class="sub-left">
       <span class="eq-mode-tag">EQ 30 L/R</span>
-      <button class="pill-btn on" id="linkBtn">LINK L/R</button>
-      <button class="pill-btn" id="warmVocalBtn">SMOOTH VOCAL + WARM LOW</button>
+      <button class="on" id="linkBtn">LINK L/R</button>
+      <button id="warmVocalBtn">SMOOTH VOCAL + WARM LOW</button>
     </div>
-    <div id="statusMsg">Geser mendatar (landscape) untuk melihat seluruh 30 band L &amp; R.</div>
+    <div id="statusMsg">8D Spasial default OFF (natural). Limiter aktif untuk cegah pecah.</div>
   </div>
 
   <div class="console-main">
-    <!-- Left Master Volume -->
     <div class="side-vol">
       <div class="vol-head">
         <div class="vol-title">L VOL</div>
@@ -421,13 +483,11 @@
       <div id="volLText" class="vol-val">+0 dB</div>
     </div>
 
-    <!-- Center 30-Band L & R -->
     <div class="bands-stack">
       <div id="rowL" class="bank-row"></div>
       <div id="rowR" class="bank-row"></div>
     </div>
 
-    <!-- Right Master Volume -->
     <div class="side-vol">
       <div class="vol-head">
         <div class="vol-title">R VOL</div>
@@ -446,7 +506,7 @@
   </div>
 
   <div class="footer-status">
-    30-Band Stereo EQ (25 Hz – 20 kHz) • Web Audio API Real-Time Processing
+    SUB LAB • Limiter • 8D Spasial (Natural Default OFF) • Preset Lokal Tersimpan di HP
   </div>
 
   <script>
@@ -463,13 +523,13 @@
       { hz: 12500, label: '12.5k' }, { hz: 16000, label: '16k' }, { hz: 20000, label: '20k' }
     ];
 
-    // Kurva awal halus: bass/low-mid hangat, vokal jelas, treble tidak menusuk
     const DEFAULT_CURVE = [
       2.0, 2.5, 3.0, 3.5, 3.5, 3.0, 2.5, 2.0, 1.5, 1.0,
       0.5, 0.5, 0.5, 1.0, 1.5, 1.5, 2.0, 2.0, 1.5, 1.5,
       1.0, 1.0, 1.0, 1.5, 1.5, 1.5, 1.0, 0.5, 0.5, 0.0
     ];
 
+    const STORAGE_KEY = 'livia_eq_presets_v1';
     const rowL = document.getElementById('rowL');
     const rowR = document.getElementById('rowR');
     const audio = new Audio();
@@ -481,11 +541,18 @@
     let merger = null;
     let gainL = null;
     let gainR = null;
+    let subLabFilter = null;
+    let limiterNode = null;
+    let panner8D = null;
     let analyserL = null;
     let analyserR = null;
-    let compressor = null;
+
     let dspEnabled = true;
     let linkLR = true;
+    let subLabOn = false;
+    let limiterOn = true;
+    let spatial8dOn = false;
+    let panAngle = 0;
 
     const eqNodes = { L: [], R: [] };
     const sliders = { L: [], R: [] };
@@ -556,6 +623,11 @@
       ctx = new AudioCtx();
       src = ctx.createMediaElementSource(audio);
 
+      subLabFilter = ctx.createBiquadFilter();
+      subLabFilter.type = 'lowshelf';
+      subLabFilter.frequency.value = 58;
+      subLabFilter.gain.value = 0;
+
       splitter = ctx.createChannelSplitter(2);
       merger = ctx.createChannelMerger(2);
 
@@ -567,16 +639,16 @@
       analyserL.fftSize = 128;
       analyserR.fftSize = 128;
 
-      compressor = ctx.createDynamicsCompressor();
-      compressor.threshold.value = -6;
-      compressor.ratio.value = 4;
+      limiterNode = ctx.createDynamicsCompressor();
+      updateLimiterParams();
 
-      src.connect(splitter);
+      panner8D = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
+      if (panner8D) panner8D.pan.value = 0;
+
+      src.connect(subLabFilter);
+      subLabFilter.connect(splitter);
 
       ['L', 'R'].forEach((chKey, chIdx) => {
-        let chain = splitter;
-        let outIdx = chIdx;
-
         FREQS.forEach((f, bandIdx) => {
           const filter = ctx.createBiquadFilter();
           filter.type = bandIdx === 0 ? 'lowshelf' : (bandIdx === FREQS.length - 1 ? 'highshelf' : 'peaking');
@@ -585,27 +657,57 @@
           filter.gain.value = dspEnabled ? parseFloat(sliders[chKey][bandIdx].value) : 0;
 
           if (bandIdx === 0) {
-            splitter.connect(filter, outIdx);
+            splitter.connect(filter, chIdx);
           } else {
             eqNodes[chKey][bandIdx - 1].connect(filter);
           }
           eqNodes[chKey].push(filter);
-          chain = filter;
         });
 
+        const lastFilter = eqNodes[chKey][eqNodes[chKey].length - 1];
         const gNode = chKey === 'L' ? gainL : gainR;
         const aNode = chKey === 'L' ? analyserL : analyserR;
         gNode.gain.value = dbToGain(parseFloat(document.getElementById(chKey === 'L' ? 'volL' : 'volR').value));
 
-        chain.connect(gNode);
+        lastFilter.connect(gNode);
         gNode.connect(aNode);
         aNode.connect(merger, 0, chIdx);
       });
 
-      merger.connect(compressor);
-      compressor.connect(ctx.destination);
+      if (panner8D) {
+        merger.connect(panner8D);
+        panner8D.connect(limiterNode);
+      } else {
+        merger.connect(limiterNode);
+      }
+      limiterNode.connect(ctx.destination);
 
+      syncSubLab();
       requestAnimationFrame(drawMeters);
+    }
+
+    function updateLimiterParams() {
+      if (!limiterNode || !ctx) return;
+      const t = ctx.currentTime;
+      if (limiterOn) {
+        limiterNode.threshold.setTargetAtTime(-2.5, t, 0.02);
+        limiterNode.knee.setTargetAtTime(4, t, 0.02);
+        limiterNode.ratio.setTargetAtTime(12, t, 0.02);
+        limiterNode.attack.setTargetAtTime(0.002, t, 0.02);
+        limiterNode.release.setTargetAtTime(0.12, t, 0.02);
+      } else {
+        limiterNode.threshold.setTargetAtTime(0, t, 0.02);
+        limiterNode.knee.setTargetAtTime(0, t, 0.02);
+        limiterNode.ratio.setTargetAtTime(1, t, 0.02);
+      }
+    }
+
+    function syncSubLab() {
+      const val = parseFloat(document.getElementById('subGainSlider').value);
+      document.getElementById('subGainVal').textContent = `+${val.toFixed(1)} dB`;
+      if (!subLabFilter || !ctx) return;
+      const targetGain = (dspEnabled && subLabOn) ? val : 0;
+      subLabFilter.gain.setTargetAtTime(targetGain, ctx.currentTime, 0.02);
     }
 
     function dbToGain(db) {
@@ -626,6 +728,7 @@
           applyBandGain(chKey, idx, v);
         });
       });
+      syncSubLab();
     }
 
     function drawMeters() {
@@ -643,6 +746,15 @@
 
         document.getElementById('vuL').style.height = `${Math.max(5, pctL)}%`;
         document.getElementById('vuR').style.height = `${Math.max(5, pctR)}%`;
+
+        if (panner8D && ctx) {
+          if (spatial8dOn && !audio.paused) {
+            panAngle += 0.015;
+            panner8D.pan.setTargetAtTime(Math.sin(panAngle) * 0.75, ctx.currentTime, 0.03);
+          } else {
+            panner8D.pan.setTargetAtTime(0, ctx.currentTime, 0.05);
+          }
+        }
       }
       requestAnimationFrame(drawMeters);
     }
@@ -672,10 +784,41 @@
       }
     });
 
+    document.getElementById('subLabBtn').addEventListener('click', (e) => {
+      subLabOn = !subLabOn;
+      e.target.textContent = subLabOn ? 'SUB LAB: ON' : 'SUB LAB: OFF';
+      e.target.classList.toggle('on', subLabOn);
+      syncSubLab();
+      document.getElementById('statusMsg').textContent = subLabOn
+        ? 'SUB LAB aktif: boost sub-bass untuk earphone/speaker kurang nendang.'
+        : 'SUB LAB nonaktif.';
+    });
+
+    document.getElementById('subGainSlider').addEventListener('input', syncSubLab);
+
+    document.getElementById('limiterBtn').addEventListener('click', (e) => {
+      limiterOn = !limiterOn;
+      e.target.textContent = limiterOn ? 'LIMITER: ON' : 'LIMITER: OFF';
+      e.target.classList.toggle('on', limiterOn);
+      e.target.classList.toggle('warn-on', !limiterOn);
+      updateLimiterParams();
+      document.getElementById('statusMsg').textContent = limiterOn
+        ? 'Limiter aktif: menjaga suara agar tidak pecah saat gain tinggi.'
+        : 'Limiter mati: berhati-hati menaikkan volume agar tidak distorsi.';
+    });
+
+    document.getElementById('spatial8dBtn').addEventListener('click', (e) => {
+      spatial8dOn = !spatial8dOn;
+      e.target.textContent = spatial8dOn ? '8D SPASIAL: ON' : '8D SPASIAL: OFF';
+      e.target.classList.toggle('warn-on', spatial8dOn);
+      document.getElementById('statusMsg').textContent = spatial8dOn
+        ? '8D Spasial aktif.'
+        : '8D Spasial mati: soundstage & posisi instrumen kembali natural.';
+    });
+
     document.getElementById('linkBtn').addEventListener('click', (e) => {
       linkLR = !linkLR;
       e.target.classList.toggle('on', linkLR);
-      document.getElementById('statusMsg').textContent = linkLR ? 'LINK L/R aktif: fader kiri & kanan bergerak bersama.' : 'LINK L/R nonaktif: fader L & R bisa diatur terpisah.';
     });
 
     document.getElementById('presetBtn').addEventListener('click', () => {
@@ -684,13 +827,9 @@
         0.5, 1.0, 1.5, 2.0, 2.5, 2.5, 3.0, 2.5, 2.0, 2.0,
         1.5, 1.5, 2.0, 2.5, 2.5, 2.0, 1.5, 1.0, 0.5, 0.0
       ];
-      ['L', 'R'].forEach((chKey) => {
-        djWarm.forEach((val, i) => {
-          sliders[chKey][i].value = val;
-        });
-      });
+      ['L', 'R'].forEach((chKey) => djWarm.forEach((val, i) => { sliders[chKey][i].value = val; }));
       syncAllBands();
-      document.getElementById('statusMsg').textContent = 'Preset DJ / Dangdut Warm diterapkan ke 30 band L & R.';
+      document.getElementById('statusMsg').textContent = 'Preset DJ / Dangdut Warm diterapkan.';
     });
 
     document.getElementById('warmVocalBtn').addEventListener('click', () => {
@@ -699,31 +838,119 @@
         1.0, 1.5, 2.0, 2.5, 3.0, 3.0, 3.0, 2.5, 2.0, 1.5,
         1.0, 1.0, 1.0, 1.0, 1.0, 0.5, 0.5, 0.0, 0.0, -0.5
       ];
-      ['L', 'R'].forEach((chKey) => {
-        vocalWarm.forEach((val, i) => {
-          sliders[chKey][i].value = val;
-        });
-      });
+      ['L', 'R'].forEach((chKey) => vocalWarm.forEach((val, i) => { sliders[chKey][i].value = val; }));
       syncAllBands();
       document.getElementById('statusMsg').textContent = 'Preset Smooth Vocal + Warm Low aktif.';
     });
 
     document.getElementById('flatBtn').addEventListener('click', () => {
-      ['L', 'R'].forEach((chKey) => {
-        FREQS.forEach((_, i) => {
-          sliders[chKey][i].value = 0;
-        });
-      });
+      ['L', 'R'].forEach((chKey) => FREQS.forEach((_, i) => { sliders[chKey][i].value = 0; }));
       syncAllBands();
-      document.getElementById('statusMsg').textContent = 'Semua 30 band direset ke 0 dB (Flat).';
+      document.getElementById('statusMsg').textContent = 'Semua 30 band direset ke 0 dB.';
     });
 
     document.getElementById('dspBtn').addEventListener('click', (e) => {
       dspEnabled = !dspEnabled;
       e.target.textContent = dspEnabled ? 'DSP: ON' : 'DSP: BYPASS';
-      const ind = document.getElementById('dspIndicator');
-      ind.textContent = dspEnabled ? 'DSP ON' : 'DSP BYPASS';
+      document.getElementById('dspIndicator').textContent = dspEnabled ? 'DSP ON' : 'DSP BYPASS';
       syncAllBands();
+    });
+
+    function getPresets() {
+      try {
+        return JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+      } catch {
+        return {};
+      }
+    }
+
+    function savePresetsMap(map) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(map));
+      refreshPresetDropdown();
+    }
+
+    function refreshPresetDropdown(selectedName = '') {
+      const sel = document.getElementById('presetSelect');
+      const map = getPresets();
+      sel.innerHTML = '<option value="">-- Pilih Preset Tersimpan --</option>';
+      Object.keys(map).forEach((name) => {
+        const opt = document.createElement('option');
+        opt.value = name;
+        opt.textContent = name;
+        if (name === selectedName) opt.selected = true;
+        sel.appendChild(opt);
+      });
+    }
+
+    document.getElementById('savePresetBtn').addEventListener('click', () => {
+      const name = prompt('Beri nama preset (misal: Dangdut Koplo atau DJ Bass):');
+      if (!name || !name.trim()) return;
+      const cleanName = name.trim();
+      const map = getPresets();
+      map[cleanName] = {
+        L: sliders.L.map((s) => parseFloat(s.value)),
+        R: sliders.R.map((s) => parseFloat(s.value)),
+        volL: parseFloat(volLInput.value),
+        volR: parseFloat(volRInput.value),
+        subLabOn,
+        subGain: parseFloat(document.getElementById('subGainSlider').value),
+        limiterOn,
+        spatial8dOn
+      };
+      savePresetsMap(map);
+      refreshPresetDropdown(cleanName);
+      document.getElementById('statusMsg').textContent = `Preset "${cleanName}" berhasil disimpan.`;
+    });
+
+    document.getElementById('loadPresetBtn').addEventListener('click', () => {
+      const name = document.getElementById('presetSelect').value;
+      const map = getPresets();
+      const p = map[name];
+      if (!p) return;
+
+      ['L', 'R'].forEach((chKey) => {
+        (p[chKey] || []).forEach((v, i) => {
+          if (sliders[chKey][i]) sliders[chKey][i].value = v;
+        });
+      });
+
+      volLInput.value = p.volL ?? 0;
+      volRInput.value = p.volR ?? 0;
+      document.getElementById('volLText').textContent = `${fmtDb(volLInput.value)} dB`;
+      document.getElementById('volRText').textContent = `${fmtDb(volRInput.value)} dB`;
+
+      subLabOn = Boolean(p.subLabOn);
+      const subBtn = document.getElementById('subLabBtn');
+      subBtn.textContent = subLabOn ? 'SUB LAB: ON' : 'SUB LAB: OFF';
+      subBtn.classList.toggle('on', subLabOn);
+      document.getElementById('subGainSlider').value = p.subGain ?? 3.5;
+
+      limiterOn = p.limiterOn !== undefined ? Boolean(p.limiterOn) : true;
+      const limBtn = document.getElementById('limiterBtn');
+      limBtn.textContent = limiterOn ? 'LIMITER: ON' : 'LIMITER: OFF';
+      limBtn.classList.toggle('on', limiterOn);
+      limBtn.classList.toggle('warn-on', !limiterOn);
+      updateLimiterParams();
+
+      spatial8dOn = Boolean(p.spatial8dOn);
+      const spBtn = document.getElementById('spatial8dBtn');
+      spBtn.textContent = spatial8dOn ? '8D SPASIAL: ON' : '8D SPASIAL: OFF';
+      spBtn.classList.toggle('warn-on', spatial8dOn);
+
+      if (gainL && ctx) gainL.gain.setTargetAtTime(dbToGain(parseFloat(volLInput.value)), ctx.currentTime, 0.02);
+      if (gainR && ctx) gainR.gain.setTargetAtTime(dbToGain(parseFloat(volRInput.value)), ctx.currentTime, 0.02);
+
+      syncAllBands();
+      document.getElementById('statusMsg').textContent = `Preset "${name}" aktif.`;
+    });
+
+    document.getElementById('delPresetBtn').addEventListener('click', () => {
+      const name = document.getElementById('presetSelect').value;
+      if (!name) return;
+      const map = getPresets();
+      delete map[name];
+      savePresetsMap(map);
+      document.getElementById('statusMsg').textContent = `Preset "${name}" dihapus.`;
     });
 
     document.getElementById('audioFile').addEventListener('change', (e) => {
@@ -748,6 +975,7 @@
 
     buildBank(rowL, 'L', 'L');
     buildBank(rowR, 'R', 'R');
+    refreshPresetDropdown();
   </script>
 </body>
 </html>
