@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Livia Digital Sound Console • Mixer, EQ 30, Parametric & Dynamics</title>
+  <title>Livia Digital Sound Console • Mixer, EQ 30, Parametric, Effect & Dynamics</title>
   <style>
     :root {
       --bg-body: #05070a;
@@ -356,6 +356,101 @@
     .dial-num-input { width: 58px; text-align: right; background: transparent; border: none; color: #fff; font-size: 0.64rem; font-weight: 800; padding: 0; }
     .dial-bottom-val { font-size: 0.54rem; font-weight: 800; color: #e2e8f0; text-align: right; }
 
+    /* EFFECT RACK (SONAVIC STYLE) */
+    .fx-shell {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 6px;
+      background: var(--bg-rack);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px 10px;
+      overflow-y: auto;
+    }
+
+    .fx-header-title { font-size: 0.78rem; font-weight: 900; color: #fff; letter-spacing: 0.3px; }
+    .fx-header-sub { font-size: 0.52rem; color: var(--muted); line-height: 1.3; }
+
+    .fx-toggle-pills { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .fx-pill-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border-radius: 5px;
+      background: #0d1219;
+      border: 1px solid var(--border);
+      font-size: 0.56rem;
+      font-weight: 800;
+    }
+
+    .fx-pill-btn.active-pill {
+      border-color: var(--green);
+      background: rgba(34, 197, 94, 0.14);
+      color: #dcfce7;
+    }
+
+    .fx-knobs-grid {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: repeat(4, minmax(110px, 1fr));
+      gap: 8px;
+      overflow-x: auto;
+    }
+
+    .fx-knob-card {
+      background: linear-gradient(180deg, #151c26, #0b0f15);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 6px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+    }
+
+    .fx-knob-lbl { font-size: 0.58rem; font-weight: 800; color: #cbd5e1; letter-spacing: 0.5px; }
+
+    .fx-ring-wrap {
+      width: 66px;
+      height: 66px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      touch-action: none;
+      cursor: ns-resize;
+    }
+
+    .fx-cap-inner {
+      width: 52px;
+      height: 52px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, #4b5563, #111827 72%, #06090d);
+      border: 2px solid #2b3648;
+      position: relative;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.75);
+    }
+
+    .fx-cap-line {
+      position: absolute;
+      top: 6px;
+      left: 50%;
+      width: 3px;
+      height: 15px;
+      margin-left: -1.5px;
+      background: #f8fafc;
+      border-radius: 2px;
+    }
+
+    .fx-val-txt { font-size: 0.64rem; font-weight: 900; color: #f8fafc; }
+    .fx-footer-meta { font-size: 0.52rem; font-weight: 800; color: var(--muted); letter-spacing: 0.4px; }
+
     /* DYNAMICS */
     .dyn-shell { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: space-between; gap: 5px; background: var(--bg-rack); border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; overflow-y: auto; }
     .dyn-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
@@ -377,7 +472,7 @@
   <div class="top-header">
     <div class="hdr-left">
       <div>
-        <div class="brand-tag">EQ 30 • PARAM • MBC 10B • LIMITER</div>
+        <div class="brand-tag">EQ 30 • PARAM • EFFECT • MBC 10B • LIMITER</div>
         <div>
           <span class="brand-title">LIVIA CONSOLE</span>
           <span class="brand-sub">PRO AUDIO DSP</span>
@@ -425,6 +520,14 @@
         </div>
       </div>
 
+      <div class="mod-item" data-view="viewEffect">
+        <span class="mod-name">EFFECT</span>
+        <div class="mod-right">
+          <button class="bypass-mini" data-bypass="effect">BYPASS</button>
+          <span class="led-bulb" id="led-effect"></span>
+        </div>
+      </div>
+
       <div class="mod-item" data-view="viewDyn">
         <span class="mod-name">DYNAMICS</span>
         <div class="mod-right">
@@ -442,6 +545,7 @@
     </div>
 
     <div class="main-stage">
+      <!-- VIEW 1: MIXER -->
       <div id="viewMixer" class="view-panel active">
         <div class="mixer-top-meters">
           <div class="meter-box-card">
@@ -487,6 +591,7 @@
         <div id="mixerStripsGrid" class="mixer-strips-grid"></div>
       </div>
 
+      <!-- VIEW 2: EQ 30 -->
       <div id="viewEq30" class="view-panel">
         <div class="sub-bar">
           <div class="sub-group">
@@ -524,6 +629,7 @@
         </div>
       </div>
 
+      <!-- VIEW 3: PARAMETRIC -->
       <div id="viewParam" class="view-panel">
         <div class="param-shell">
           <div class="param-toolbar">
@@ -594,6 +700,66 @@
         </div>
       </div>
 
+      <!-- VIEW 4: EFFECT (SONAVIC STYLE) -->
+      <div id="viewEffect" class="view-panel">
+        <div class="fx-shell">
+          <div>
+            <div class="fx-header-title">EFFECT <span style="color:var(--muted);font-weight:600;">/ efek yang terhubung ke mesin audio</span></div>
+            <div class="fx-header-sub">
+              SUBSONIC memotong bass rendah • SUB BASS menaikkan 40 Hz • WIDENER memperlebar ruang stereo • TUBE DRIVE menambah kehangatan saturasi
+            </div>
+          </div>
+
+          <div class="fx-toggle-pills">
+            <button id="bassCtrlBtn" class="fx-pill-btn active-pill">
+              <span class="led-bulb" id="ledBassCtrl"></span>
+              <span>BASS CTRL</span>
+            </button>
+            <button id="deEsserBtn" class="fx-pill-btn active-pill">
+              <span class="led-bulb" id="ledDeEsser"></span>
+              <span>DE-ESSER</span>
+            </button>
+          </div>
+
+          <div class="fx-knobs-grid">
+            <div class="fx-knob-card">
+              <div class="fx-knob-lbl">SUBSONIC</div>
+              <div id="fxRingSubsonic" class="fx-ring-wrap">
+                <div id="fxCapSubsonic" class="fx-cap-inner"><div class="fx-cap-line"></div></div>
+              </div>
+              <div id="fxValSubsonic" class="fx-val-txt">20 Hz</div>
+            </div>
+
+            <div class="fx-knob-card">
+              <div class="fx-knob-lbl">SUB BASS</div>
+              <div id="fxRingSubBass" class="fx-ring-wrap">
+                <div id="fxCapSubBass" class="fx-cap-inner"><div class="fx-cap-line"></div></div>
+              </div>
+              <div id="fxValSubBass" class="fx-val-txt">+3,7 dB</div>
+            </div>
+
+            <div class="fx-knob-card">
+              <div class="fx-knob-lbl">WIDENER</div>
+              <div id="fxRingWidener" class="fx-ring-wrap">
+                <div id="fxCapWidener" class="fx-cap-inner"><div class="fx-cap-line"></div></div>
+              </div>
+              <div id="fxValWidener" class="fx-val-txt">OFF</div>
+            </div>
+
+            <div class="fx-knob-card">
+              <div class="fx-knob-lbl">TUBE DRIVE</div>
+              <div id="fxRingDrive" class="fx-ring-wrap">
+                <div id="fxCapDrive" class="fx-cap-inner"><div class="fx-cap-line"></div></div>
+              </div>
+              <div id="fxValDrive" class="fx-val-txt">+4,0 dB</div>
+            </div>
+          </div>
+
+          <div id="fxFooterStatus" class="fx-footer-meta">BASS CTRL 50% • DE-ESS 50%</div>
+        </div>
+      </div>
+
+      <!-- VIEW 5: DYNAMICS -->
       <div id="viewDyn" class="view-panel">
         <div class="dyn-shell">
           <div class="dyn-top">
@@ -690,13 +856,14 @@
       { id: 'master', label: 'MASTER', color: '#ef4444', min: -24, max: 12, step: 0.5, val: 0, unit: ' dB', on: true, isMaster: true }
     ];
 
-    const STORAGE_KEY = 'livia_console_presets_v5';
+    const STORAGE_KEY = 'livia_console_presets_v6';
     const audio = new Audio();
     audio.crossOrigin = 'anonymous';
 
     let ctx = null, src = null, splitter = null, merger = null;
     let gainL = null, gainR = null, subLabFilter = null, trebleSoftFilter = null;
     let mixLowFilter = null, mixMidFilter = null, mixHighFilter = null, mixBassFilter = null, mixBusGain = null;
+    let fxSubsonicFilter = null, fxSubBassFilter = null, fxDeEsserFilter = null, fxDriveNode = null;
     let dynCompNode = null, limiterNode = null, panner8D = null;
     let analyserL = null, analyserR = null;
 
@@ -709,7 +876,19 @@
     let spatial8dOn = false;
     let panAngle = 0;
 
-    const bypassedModules = { mixer: false, eq30: false, param: false, dyn: false };
+    let bassCtrlOn = true;
+    let deEsserOn = true;
+    let bassCtrlPct = 50;
+    let deEsserPct = 50;
+
+    const fxState = {
+      subsonicHz: 20,
+      subBassDb: 3.7,
+      widenerPct: 0,
+      driveDb: 4.0
+    };
+
+    const bypassedModules = { mixer: false, eq30: false, param: false, effect: false, dyn: false };
     let selectedMbcIdx = 0;
     let selectedMixIdx = 0;
     const mbcState = MBC_BANDS.map((b) => ({ ...b }));
@@ -733,6 +912,12 @@
       return `${n > 0 ? '+' : ''}${Number.isInteger(n) ? n.toFixed(0) : n.toFixed(1)}`;
     }
 
+    function fmtCommaDb(v) {
+      const n = Math.round(v * 10) / 10;
+      const sign = n > 0 ? '+' : '';
+      return `${sign}${n.toFixed(1).replace('.', ',')} dB`;
+    }
+
     function fmtStripVal(st, v) {
       const n = Math.round(v * 10) / 10;
       if (st.unit === '%') return `${Math.round(n)}%`;
@@ -742,6 +927,17 @@
 
     function dbToGain(db) {
       return Math.pow(10, db / 20);
+    }
+
+    function makeTubeCurve(driveDb) {
+      const n = 256;
+      const curve = new Float32Array(n);
+      const amount = Math.max(1, 1 + Math.max(0, driveDb) * 0.45);
+      for (let i = 0; i < n; i++) {
+        const x = (i * 2) / n - 1;
+        curve[i] = Math.tanh(x * amount) / Math.tanh(amount);
+      }
+      return curve;
     }
 
     function createHardwareFader(container, { min, max, step, value, isMaster, fillColor, onChange }) {
@@ -1077,6 +1273,31 @@
       });
     }
 
+    function updateEffectAudio() {
+      document.getElementById('fxFooterStatus').textContent =
+        `BASS CTRL ${bassCtrlOn ? bassCtrlPct : 0}% • DE-ESS ${deEsserOn ? deEsserPct : 0}%`;
+
+      if (!ctx) return;
+      const t = ctx.currentTime;
+      const active = dspEnabled && !bypassedModules.effect;
+
+      if (fxSubsonicFilter) {
+        fxSubsonicFilter.frequency.setTargetAtTime(active ? fxState.subsonicHz : 15, t, 0.02);
+      }
+      if (fxSubBassFilter) {
+        const bFactor = bassCtrlOn ? (bassCtrlPct / 50) : 0;
+        fxSubBassFilter.gain.setTargetAtTime(active ? fxState.subBassDb * bFactor : 0, t, 0.02);
+      }
+      if (fxDeEsserFilter) {
+        const dFactor = deEsserOn ? (deEsserPct / 50) : 0;
+        fxDeEsserFilter.gain.setTargetAtTime(active && deEsserOn ? -3.5 * dFactor : 0, t, 0.02);
+      }
+      if (fxDriveNode) {
+        const effDrive = active ? Math.max(0, fxState.driveDb) : 0;
+        fxDriveNode.curve = makeTubeCurve(effDrive);
+      }
+    }
+
     function updateDynamicsAudio() {
       if (!ctx) return;
       const t = ctx.currentTime;
@@ -1120,7 +1341,15 @@
       subLabFilter = ctx.createBiquadFilter();
       subLabFilter.type = 'lowshelf';
       subLabFilter.frequency.value = 58;
-      subLabFilter.gain.value = 0;
+
+      fxSubsonicFilter = ctx.createBiquadFilter();
+      fxSubsonicFilter.type = 'highpass';
+      fxSubsonicFilter.frequency.value = 20;
+      fxSubsonicFilter.Q.value = 0.7;
+
+      fxSubBassFilter = ctx.createBiquadFilter();
+      fxSubBassFilter.type = 'lowshelf';
+      fxSubBassFilter.frequency.value = 40;
 
       splitter = ctx.createChannelSplitter(2);
       merger = ctx.createChannelMerger(2);
@@ -1150,6 +1379,16 @@
       mixBassFilter.frequency.value = 65;
 
       mixBusGain = ctx.createGain();
+
+      fxDeEsserFilter = ctx.createBiquadFilter();
+      fxDeEsserFilter.type = 'peaking';
+      fxDeEsserFilter.frequency.value = 6500;
+      fxDeEsserFilter.Q.value = 2.2;
+
+      fxDriveNode = ctx.createWaveShaper();
+      fxDriveNode.curve = makeTubeCurve(fxState.driveDb);
+      fxDriveNode.oversample = '2x';
+
       trebleSoftFilter = ctx.createBiquadFilter();
       trebleSoftFilter.type = 'highshelf';
       trebleSoftFilter.frequency.value = 7500;
@@ -1159,7 +1398,9 @@
       panner8D = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
 
       src.connect(subLabFilter);
-      subLabFilter.connect(splitter);
+      subLabFilter.connect(fxSubsonicFilter);
+      fxSubsonicFilter.connect(fxSubBassFilter);
+      fxSubBassFilter.connect(splitter);
 
       ['L', 'R'].forEach((chKey, chIdx) => {
         FREQS.forEach((f, bandIdx) => {
@@ -1188,7 +1429,9 @@
       mixLowFilter.connect(mixMidFilter);
       mixMidFilter.connect(mixHighFilter);
       mixHighFilter.connect(mixBusGain);
-      mixBusGain.connect(trebleSoftFilter);
+      mixBusGain.connect(fxDeEsserFilter);
+      fxDeEsserFilter.connect(fxDriveNode);
+      fxDriveNode.connect(trebleSoftFilter);
       trebleSoftFilter.connect(dynCompNode);
 
       if (panner8D) {
@@ -1201,6 +1444,7 @@
 
       syncSubLab();
       updateMixerAudio();
+      updateEffectAudio();
       updateDynamicsAudio();
       requestAnimationFrame(drawMeters);
     }
@@ -1222,6 +1466,7 @@
       syncSubLab();
       updateMixerAudio();
       syncParamAudio();
+      updateEffectAudio();
       updateDynamicsAudio();
       drawMiniEqGraph();
     }
@@ -1265,9 +1510,13 @@
         });
 
         if (panner8D && ctx) {
+          const wideAmt = (dspEnabled && !bypassedModules.effect) ? (fxState.widenerPct / 100) * 0.45 : 0;
           if (spatial8dOn && !audio.paused) {
             panAngle += 0.015;
             panner8D.pan.setTargetAtTime(Math.sin(panAngle) * 0.75, ctx.currentTime, 0.03);
+          } else if (wideAmt > 0 && !audio.paused) {
+            panAngle += 0.008;
+            panner8D.pan.setTargetAtTime(Math.sin(panAngle) * wideAmt, ctx.currentTime, 0.04);
           } else {
             panner8D.pan.setTargetAtTime(0, ctx.currentTime, 0.05);
           }
@@ -1275,6 +1524,83 @@
       }
       requestAnimationFrame(drawMeters);
     }
+
+    /* EFFECT KNOBS UI */
+    function setRingArc(ringId, pct, colorHex) {
+      const ring = document.getElementById(ringId);
+      if (!ring) return;
+      const deg = Math.max(0, Math.min(270, pct * 270));
+      ring.style.background = `conic-gradient(from 225deg, ${colorHex} 0deg, ${colorHex} ${deg}deg, #1f2937 ${deg}deg, #1f2937 270deg, transparent 270deg)`;
+    }
+
+    function refreshEffectUI() {
+      document.getElementById('fxValSubsonic').textContent = `${Math.round(fxState.subsonicHz)} Hz`;
+      document.getElementById('fxValSubBass').textContent = fmtCommaDb(fxState.subBassDb);
+      document.getElementById('fxValWidener').textContent = fxState.widenerPct <= 0 ? 'OFF' : `${Math.round(fxState.widenerPct)}%`;
+      document.getElementById('fxValDrive').textContent = fmtCommaDb(fxState.driveDb);
+
+      const pSubsonic = (fxState.subsonicHz - 15) / (80 - 15);
+      const pSubBass = (fxState.subBassDb + 6) / (12 + 6);
+      const pWidener = fxState.widenerPct / 100;
+      const pDrive = (fxState.driveDb + 6) / (12 + 6);
+
+      document.getElementById('fxCapSubsonic').style.transform = `rotate(${pSubsonic * 270 - 135}deg)`;
+      document.getElementById('fxCapSubBass').style.transform = `rotate(${pSubBass * 270 - 135}deg)`;
+      document.getElementById('fxCapWidener').style.transform = `rotate(${pWidener * 270 - 135}deg)`;
+      document.getElementById('fxCapDrive').style.transform = `rotate(${pDrive * 270 - 135}deg)`;
+
+      setRingArc('fxRingSubsonic', pSubsonic, '#22d3ee');
+      setRingArc('fxRingSubBass', pSubBass, '#f59e0b');
+      setRingArc('fxRingWidener', pWidener, '#3b82f6');
+      setRingArc('fxRingDrive', pDrive, '#22c55e');
+
+      const bBtn = document.getElementById('bassCtrlBtn');
+      bBtn.classList.toggle('active-pill', bassCtrlOn);
+      document.getElementById('ledBassCtrl').classList.toggle('off', !bassCtrlOn);
+
+      const dBtn = document.getElementById('deEsserBtn');
+      dBtn.classList.toggle('active-pill', deEsserOn);
+      document.getElementById('ledDeEsser').classList.toggle('off', !deEsserOn);
+
+      updateEffectAudio();
+    }
+
+    function attachKnobDrag(knobId, onDelta) {
+      const el = document.getElementById(knobId);
+      let startY = 0, active = false;
+      el.addEventListener('pointerdown', (e) => { active = true; startY = e.clientY; el.setPointerCapture(e.pointerId); });
+      el.addEventListener('pointermove', (e) => { if (!active) return; const dy = startY - e.clientY; startY = e.clientY; onDelta(dy); });
+      el.addEventListener('pointerup', () => { active = false; });
+    }
+
+    attachKnobDrag('fxRingSubsonic', (dy) => {
+      fxState.subsonicHz = Math.max(15, Math.min(80, Math.round(fxState.subsonicHz + dy * 0.4)));
+      refreshEffectUI();
+    });
+    attachKnobDrag('fxRingSubBass', (dy) => {
+      fxState.subBassDb = Math.max(-6, Math.min(12, Math.round((fxState.subBassDb + dy * 0.1) * 10) / 10));
+      refreshEffectUI();
+    });
+    attachKnobDrag('fxRingWidener', (dy) => {
+      fxState.widenerPct = Math.max(0, Math.min(100, Math.round(fxState.widenerPct + dy * 0.8)));
+      refreshEffectUI();
+    });
+    attachKnobDrag('fxRingDrive', (dy) => {
+      fxState.driveDb = Math.max(-6, Math.min(12, Math.round((fxState.driveDb + dy * 0.1) * 10) / 10));
+      refreshEffectUI();
+    });
+
+    document.getElementById('bassCtrlBtn').addEventListener('click', () => {
+      bassCtrlOn = !bassCtrlOn;
+      bassCtrlPct = bassCtrlOn ? 50 : 0;
+      refreshEffectUI();
+    });
+
+    document.getElementById('deEsserBtn').addEventListener('click', () => {
+      deEsserOn = !deEsserOn;
+      deEsserPct = deEsserOn ? 50 : 0;
+      refreshEffectUI();
+    });
 
     /* PARAMETRIC */
     const canvas = document.getElementById('paramCanvas');
@@ -1419,14 +1745,6 @@
 
     canvas.addEventListener('pointerup', () => { draggingPointIdx = -1; });
 
-    function attachKnobDrag(knobId, onDelta) {
-      const el = document.getElementById(knobId);
-      let startY = 0, active = false;
-      el.addEventListener('pointerdown', (e) => { active = true; startY = e.clientY; el.setPointerCapture(e.pointerId); });
-      el.addEventListener('pointermove', (e) => { if (!active) return; const dy = startY - e.clientY; startY = e.clientY; onDelta(dy); });
-      el.addEventListener('pointerup', () => { active = false; });
-    }
-
     attachKnobDrag('knobFreq', (dy) => { const pt = paramPoints[activePointIdx]; if (!pt) return; pt.freq = Math.max(20, Math.min(20000, Math.round((pt.freq + dy * 4) * 10) / 10)); refreshPointUI(); syncParamAudio(); });
     attachKnobDrag('knobGain', (dy) => { const pt = paramPoints[activePointIdx]; if (!pt) return; pt.gain = Math.max(-18, Math.min(18, Math.round((pt.gain + dy * 0.15) * 10) / 10)); refreshPointUI(); syncParamAudio(); });
     attachKnobDrag('knobQ', (dy) => { const pt = paramPoints[activePointIdx]; if (!pt) return; pt.q = Math.max(0.1, Math.min(10, Math.round((pt.q + dy * 0.03) * 100) / 100)); refreshPointUI(); syncParamAudio(); });
@@ -1505,6 +1823,7 @@
         document.getElementById(targetId)?.classList.add('active');
         if (targetId === 'viewParam') setTimeout(drawParamGraph, 30);
         if (targetId === 'viewMixer') setTimeout(drawMiniEqGraph, 30);
+        if (targetId === 'viewEffect') refreshEffectUI();
       });
     });
 
@@ -1596,6 +1915,11 @@
         spatial8dOn,
         trebleSoftOn,
         mbcMasterOn,
+        bassCtrlOn,
+        deEsserOn,
+        bassCtrlPct,
+        deEsserPct,
+        fxState,
         mbcState,
         mixState,
         paramPoints
@@ -1630,12 +1954,19 @@
         if (typeof p.volR === 'number') mixState[8].val = p.volR;
       }
 
+      if (p.fxState) Object.assign(fxState, p.fxState);
+      bassCtrlOn = p.bassCtrlOn !== undefined ? Boolean(p.bassCtrlOn) : true;
+      deEsserOn = p.deEsserOn !== undefined ? Boolean(p.deEsserOn) : true;
+      bassCtrlPct = typeof p.bassCtrlPct === 'number' ? p.bassCtrlPct : 50;
+      deEsserPct = typeof p.deEsserPct === 'number' ? p.deEsserPct : 50;
+
       buildMixerStrips();
       limiterOn = p.limiterOn !== undefined ? Boolean(p.limiterOn) : true;
       trebleSoftOn = Boolean(p.trebleSoftOn);
       mbcMasterOn = p.mbcMasterOn !== undefined ? Boolean(p.mbcMasterOn) : true;
       renderMbcBar();
       refreshDynamicsUI();
+      refreshEffectUI();
       syncAllBands();
     });
 
@@ -1669,6 +2000,7 @@
     refreshPresets();
     refreshPointUI();
     refreshDynamicsUI();
+    refreshEffectUI();
     syncLrMasterDisplays();
     drawMiniEqGraph();
   </script>
