@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Livia Digital Sound Console</title>
+  <style>
+    :root {
+      --bg-main: #0c0f14;
+      --bg-rack: #151a22;
+      --bg-panel: #1d2430;
+      --bg-slot: #10141b;
+      --border: #2c3647;
+      --text-main: #eef3fb;
+      --text-muted: #93a1b5;
+      --accent-cyan: #22d3ee;
+      --accent-green: #22c55e;
+      --accent-amber: #f59e0b;
+      --accent-red: #ef4444;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      padding: 10px;
+      background: var(--bg-main);
+      color: var(--text-main);
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .rack-top {
+      background: linear-gradient(180deg, #1b222e, #121720);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .brand-title {
+      font-weight: 800;
+      font-size: 0.95rem;
+      letter-spacing: 0.5px;
+      color: var(--accent-cyan);
+      background: rgba(34, 211, 238, 0.1);
+      border: 1px solid rgba(34, 211, 238, 0.35);
+      padding: 5px 10px;
+      border-radius: 6px;
+    }
+
+    .status-strip {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      font-size: 0.72rem;
+      font-weight: 700;
+    }
+
+    .badge {
+      padding: 4px 8px;
+      border-radius: 5px;
+      background: var(--bg-slot);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+    }
+
+    .badge.active-green {
+      color: #bbf7d0;
+      border-color: rgba(34, 197, 94, 0.5);
+      background: rgba(34, 197, 94, 0.15);
+    }
+
+    .badge.active-amber {
+      color: #fde68a;
+      border-color: rgba(245, 158, 11, 0.5);
+      background: rgba(245, 158, 11, 0.15);
+    }
+
+    .controls-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    button, .file-btn {
+      background: var(--bg-panel);
+      color: var(--text-main);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 7px 11px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    button.primary {
+      background: rgba(34, 211, 238, 0.16);
+      border-color: var(--accent-cyan);
+      color: var(--accent-cyan);
+    }
+
+    button.warn {
+      background: rgba(245, 158, 11, 0.15);
+      border-color: var(--accent-amber);
+      color: #fcd34d;
+    }
+
+    input[type="file"] {
+      display: none;
+    }
+
+    .mixer-deck {
+      background: var(--bg-rack);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      overflow-x: auto;
+    }
+
+    .channels-grid {
+      display: grid;
+      grid-template-columns: repeat(9, minmax(74px, 1fr));
+      gap: 8px;
+      min-width: 680px;
+    }
+
+    .channel {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 6px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .ch-name {
+      font-size: 0.68rem;
+      font-weight: 800;
+      text-align: center;
+      color: var(--text-main);
+      min-height: 28px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      line-height: 1.15;
+    }
+
+    .vu-meter {
+      width: 12px;
+      height: 145px;
+      background: var(--bg-slot);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 2px;
+      display: flex;
+      align-items: flex-end;
+      overflow: hidden;
+    }
+
+    .vu-fill {
+      width: 100%;
+      height: 12%;
+      border-radius: 2px;
+      background: linear-gradient(to top, var(--accent-green) 0%, var(--accent-green) 65%, var(--accent-amber) 85%, var(--accent-red) 100%);
+      transition: height 50ms linear;
+    }
+
+    .fader-wrap {
+      height: 155px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+    }
+
+    input[type="range"].v-fader {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 140px;
+      height: 28px;
+      background: transparent;
+      transform: rotate(-90deg);
+      cursor: pointer;
+    }
+
+    input[type="range"].v-fader::-webkit-slider-runnable-track {
+      height: 8px;
+      border-radius: 999px;
+      background: var(--bg-slot);
+      border: 1px solid var(--border);
+    }
+
+    input[type="range"].v-fader::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 24px;
+      height: 16px;
+      border-radius: 4px;
+      background: linear-gradient(180deg, #f8fafc, #94a3b8);
+      border: 1px solid #0f172a;
+      margin-top: -5px;
+      box-shadow: 0 2px 5px rgba(0, 0, 0, 0.5);
+    }
+
+    .ch-value {
+      font-size: 0.72rem;
+      font-weight: 800;
+      color: var(--accent-cyan);
+      background: var(--bg-slot);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 3px 6px;
+      width: 100%;
+      text-align: center;
+    }
+
+    .footer-note {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      text-align: center;
+      padding-bottom: 6px;
+    }
+  </style>
+</head>
+<body>
+  <div class="rack-top">
+    <div class="brand-group">
+      <div class="brand-title">DIGITAL SOUND CONSOLE • EQ RACK</div>
+      <div class="status-strip">
+        <span id="dspBadge" class="badge active-green">DSP ON</span>
+        <span id="limBadge" class="badge active-amber">LIMITER ON</span>
+        <span class="badge active-green">SMOOTH VOCAL + WARM LOW</span>
+      </div>
+    </div>
+
+    <div class="controls-bar">
+      <label class="file-btn" for="audioFile">Pilih Audio HP</label>
+      <input id="audioFile" type="file" accept="audio/*" />
+      <button id="playBtn" class="primary">Play / Pause</button>
+      <button id="presetBtn">Preset DJ / Dangdut</button>
+      <button id="bypassBtn" class="warn">DSP: ON</button>
+      <button id="resetBtn">Reset</button>
+    </div>
+  </div>
+
+  <div class="mixer-deck">
+    <div id="channelsGrid" class="channels-grid"></div>
+  </div>
+
+  <div id="statusText" class="footer-note">
+    Pilih file musik dari HP lalu tekan Play untuk menguji fader, EQ, limiter, dan VU meter secara real-time.
+  </div>
+
+  <script>
+    const CHANNELS = [
+      { id: 'geq', name: 'GRAPHIC EQ', min: 0, max: 120, step: 5, unit: '%', defaultVal: 100, type: 'master' },
+      { id: 'eq15', name: 'EQ 15 BAND', min: -12, max: 12, step: 0.5, unit: ' dB', defaultVal: 1.5, type: 'peaking', freq: 250, q: 1.2 },
+      { id: 'eq10', name: 'EQ 10 BAND', min: -12, max: 12, step: 0.5, unit: ' dB', defaultVal: 2.0, type: 'peaking', freq: 1200, q: 1.2 },
+      { id: 'para', name: 'PARAMETRIC', min: -12, max: 12, step: 0.5, unit: ' dB', defaultVal: 1.5, type: 'peaking', freq: 3200, q: 1.4 },
+      { id: 'xover', name: 'CROSSOVER', min: 60, max: 250, step: 5, unit: ' Hz', defaultVal: 115, type: 'lowpass', q: 0.9 },
+      { id: 'low', name: 'LOW', min: -12, max: 12, step: 0.5, unit: ' dB', defaultVal: 3.0, type: 'lowshelf', freq: 95 },
+      { id: 'mid', name: 'MID', min: -12, max: 12, step: 0.5, unit: ' dB', defaultVal: 1.5, type: 'peaking', freq: 1600, q: 1.0 },
+      { id: 'high', name: 'HIGH', min: -12, max: 12, step: 0.5, unit: ' dB', defaultVal: 2.0, type: 'highshelf', freq: 9500 },
+      { id: 'bass', name: 'BASS BOOST', min: 0, max: 12, step: 0.5, unit: ' dB', defaultVal: 2.5, type: 'lowshelf', freq: 65 }
+    ];
+
+    const grid = document.getElementById('channelsGrid');
+    const audioEl = new Audio();
+    audioEl.crossOrigin = 'anonymous';
+
+    let audioCtx = null;
+    let sourceNode = null;
+    let masterGain = null;
+    let compressor = null;
+    let analyser = null;
+    let dspEnabled = true;
+    const filterNodes = {};
+    const uiRefs = {};
+
+    function formatValue(ch, val) {
+      const sign = ch.unit.includes('dB') && val > 0 ? '+' : '';
+      return `${sign}${val}${ch.unit}`;
+    }
+
+    function buildUI() {
+      grid.innerHTML = '';
+      CHANNELS.forEach((ch) => {
+        const card = document.createElement('div');
+        card.className = 'channel';
+
+        const title = document.createElement('div');
+        title.className = 'ch-name';
+        title.textContent = ch.name;
+
+        const meter = document.createElement('div');
+        meter.className = 'vu-meter';
+        const vuFill = document.createElement('div');
+        vuFill.className = 'vu-fill';
+        meter.appendChild(vuFill);
+
+        const faderWrap = document.createElement('div');
+        faderWrap.className = 'fader-wrap';
+        const slider = document.createElement('input');
+        slider.type = 'range';
+        slider.className = 'v-fader';
+        slider.min = ch.min;
+        slider.max = ch.max;
+        slider.step = ch.step;
+        slider.value = ch.defaultVal;
+        faderWrap.appendChild(slider);
+
+        const readout = document.createElement('div');
+        readout.className = 'ch-value';
+        readout.textContent = formatValue(ch, ch.defaultVal);
+
+        slider.addEventListener('input', () => {
+          const val = parseFloat(slider.value);
+          readout.textContent = formatValue(ch, val);
+          applyChannelToAudio(ch, val);
+        });
+
+        card.append(title, meter, faderWrap, readout);
+        grid.appendChild(card);
+        uiRefs[ch.id] = { slider, readout, vuFill };
+      });
+    }
+
+    function initAudioGraph() {
+      if (audioCtx) return;
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new Ctx();
+      sourceNode = audioCtx.createMediaElementSource(audioEl);
+
+      masterGain = audioCtx.createGain();
+      compressor = audioCtx.createDynamicsCompressor();
+      compressor.threshold.value = -8;
+      compressor.knee.value = 18;
+      compressor.ratio.value = 4;
+      compressor.attack.value = 0.005;
+      compressor.release.value = 0.15;
+
+      analyser = audioCtx.createAnalyser();
+      analyser.fftSize = 256;
+
+      let prevNode = sourceNode;
+
+      CHANNELS.forEach((ch) => {
+        if (ch.type === 'master') return;
+        const biquad = audioCtx.createBiquadFilter();
+        biquad.type = ch.type;
+        if (ch.freq) biquad.frequency.value = ch.freq;
+        if (ch.q) biquad.Q.value = ch.q;
+        filterNodes[ch.id] = biquad;
+        prevNode.connect(biquad);
+        prevNode = biquad;
+      });
+
+      prevNode.connect(masterGain);
+      masterGain.connect(compressor);
+      compressor.connect(analyser);
+      analyser.connect(audioCtx.destination);
+
+      applyAllValues();
+      requestAnimationFrame(updateMeters);
+    }
+
+    function applyChannelToAudio(ch, val) {
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime;
+
+      if (ch.type === 'master') {
+        masterGain.gain.setTargetAtTime(dspEnabled ? val / 100 : 1, now, 0.02);
+        return;
+      }
+
+      const node = filterNodes[ch.id];
+      if (!node) return;
+
+      if (!dspEnabled) {
+        if (node.type === 'lowpass') {
+          node.frequency.setTargetAtTime(20000, now, 0.02);
+        } else {
+          node.gain.setTargetAtTime(0, now, 0.02);
+        }
+        return;
+      }
+
+      if (node.type === 'lowpass') {
+        node.frequency.setTargetAtTime(val, now, 0.02);
+      } else {
+        node.gain.setTargetAtTime(val, now, 0.02);
+      }
+    }
+
+    function applyAllValues() {
+      CHANNELS.forEach((ch) => {
+        const val = parseFloat(uiRefs[ch.id].slider.value);
+        uiRefs[ch.id].readout.textContent = formatValue(ch, val);
+        applyChannelToAudio(ch, val);
+      });
+    }
+
+    function updateMeters() {
+      if (analyser) {
+        const data = new Uint8Array(analyser.frequencyBinCount);
+        analyser.getByteFrequencyData(data);
+        const avg = data.reduce((a, b) => a + b, 0) / data.length;
+        const basePct = Math.min(100, Math.round((avg / 180) * 100));
+
+        CHANNELS.forEach((ch, idx) => {
+          const slice = data[Math.min(data.length - 1, idx * 8 + 2)] || avg;
+          const level = audioEl.paused ? 5 : Math.min(100, Math.round((slice / 210) * 100 * (basePct / 65 + 0.35)));
+          uiRefs[ch.id].vuFill.style.height = `${Math.max(4, level)}%`;
+        });
+      }
+      requestAnimationFrame(updateMeters);
+    }
+
+    document.getElementById('audioFile').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      initAudioGraph();
+      audioEl.src = URL.createObjectURL(file);
+      audioEl.play();
+      document.getElementById('statusText').textContent = `Memutar: ${file.name}`;
+    });
+
+    document.getElementById('playBtn').addEventListener('click', async () => {
+      if (!audioEl.src) {
+        document.getElementById('statusText').textContent = 'Pilih file audio terlebih dahulu.';
+        return;
+      }
+      initAudioGraph();
+      if (audioCtx.state === 'suspended') await audioCtx.resume();
+      if (audioEl.paused) {
+        await audioEl.play();
+      } else {
+        audioEl.pause();
+      }
+    });
+
+    document.getElementById('presetBtn').addEventListener('click', () => {
+      const djDangdutPreset = {
+        geq: 105,
+        eq15: 2.0,
+        eq10: 2.5,
+        para: 2.0,
+        xover: 110,
+        low: 4.5,
+        mid: 2.0,
+        high: 2.5,
+        bass: 4.0
+      };
+      CHANNELS.forEach((ch) => {
+        if (djDangdutPreset[ch.id] !== undefined) {
+          uiRefs[ch.id].slider.value = djDangdutPreset[ch.id];
+        }
+      });
+      applyAllValues();
+      document.getElementById('statusText').textContent = 'Preset DJ / Dangdut aktif: low tebal hangat, vokal/mid jelas, high halus.';
+    });
+
+    document.getElementById('bypassBtn').addEventListener('click', (btn) => {
+      dspEnabled = !dspEnabled;
+      const badge = document.getElementById('dspBadge');
+      if (dspEnabled) {
+        btn.target.textContent = 'DSP: ON';
+        badge.textContent = 'DSP ON';
+        badge.className = 'badge active-green';
+      } else {
+        btn.target.textContent = 'DSP: BYPASS';
+        badge.textContent = 'DSP BYPASS';
+        badge.className = 'badge active-amber';
+      }
+      applyAllValues();
+    });
+
+    document.getElementById('resetBtn').addEventListener('click', () => {
+      CHANNELS.forEach((ch) => {
+        uiRefs[ch.id].slider.value = ch.defaultVal;
+      });
+      applyAllValues();
+    });
+
+    buildUI();
+  </script>
+</body>
+</html>
