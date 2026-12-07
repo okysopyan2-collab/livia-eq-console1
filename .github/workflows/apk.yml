@@ -20,7 +20,16 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - name: Build Cordova APK
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-cordova-13-${{ hashFiles('index.html') }}
+          restore-keys: |
+            gradle-cordova-13-
+
+      - name: Build Cordova APK (with retry on 429)
         run: |
           npm install -g cordova
           cordova create app com.livia.eq "Livia EQ Console"
@@ -28,7 +37,18 @@ jobs:
           sed -i 's|</widget>|    <preference name="Orientation" value="landscape" />\n    <preference name="Fullscreen" value="true" />\n</widget>|' app/config.xml
           cd app
           cordova platform add android@13.0.0 --no-telemetry
-          cordova build android
+
+          attempt=1
+          max_attempts=4
+          until cordova build android; do
+            if [ "$attempt" -ge "$max_attempts" ]; then
+              echo "Gagal setelah $max_attempts percobaan."
+              exit 1
+            fi
+            echo "Build gagal (kemungkinan rate limit 429). Mencoba lagi percobaan ke-$((attempt+1)) dalam 20 detik..."
+            attempt=$((attempt+1))
+            sleep 20
+          done
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
