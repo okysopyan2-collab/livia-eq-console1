@@ -253,7 +253,6 @@
     .led-seg.lit-red { background: #ef4444; box-shadow: 0 0 4px rgba(239, 68, 68, 0.85); }
     .scale-nums { display: flex; justify-content: space-between; padding-left: 31px; font-size: 0.44rem; font-weight: 700; color: var(--muted); }
 
-    /* 10 STRIPS FIT 100% WIDTH WITHOUT CLIPPING MASTER */
     .mixer-strips-grid {
       flex: 1;
       min-height: 0;
@@ -912,7 +911,7 @@
       { id: 'master', label: 'MASTER', color: '#ef4444', min: -24, max: 12, step: 0.5, val: 0, unit: ' dB', on: true, isMaster: true }
     ];
 
-    const STORAGE_KEY = 'livia_console_presets_v8';
+    const STORAGE_KEY = 'livia_console_presets_v9';
     const audio = new Audio();
     audio.crossOrigin = 'anonymous';
 
@@ -942,6 +941,9 @@
 
     let selectedOutputRoute = 'TWS';
     let loadedTrackName = '';
+    let globalMediaStreams = 0;
+    let nativeMeterPct = 0;
+    let lastNativeMeterTs = 0;
 
     let selectedMbcIdx = 0;
     let selectedMixIdx = 0;
@@ -990,6 +992,45 @@
       return curve;
     }
 
+    function pushNativeDspState() {
+      const bridge = window.AndroidDSP;
+      if (!bridge) return;
+      try {
+        const effDsp = dspEnabled && !bypassedModules.signal;
+        if (typeof bridge.setDspEnabled === 'function') bridge.setDspEnabled(effDsp);
+        if (typeof bridge.setSubBass === 'function') {
+          const subVal = (dspEnabled && !bypassedModules.effect && bassCtrlOn)
+            ? Math.max(0, Math.min(1000, Math.round(((fxState.subBassDb + 6) / 18) * 1000)))
+            : 0;
+          bridge.setSubBass(subVal);
+        }
+        if (typeof bridge.setWidener === 'function') {
+          const wideVal = (dspEnabled && !bypassedModules.effect)
+            ? Math.max(0, Math.min(1000, Math.round(fxState.widenerPct * 10)))
+            : 0;
+          bridge.setWidener(wideVal);
+        }
+        if (typeof bridge.setEqBand === 'function' && faderCtrls.L.length) {
+          const eqCount = Math.min(10, faderCtrls.L.length);
+          for (let i = 0; i < eqCount; i++) {
+            const idx = Math.round((i / Math.max(1, eqCount - 1)) * (FREQS.length - 1));
+            const db = (dspEnabled && !bypassedModules.eq30) ? (faderCtrls.L[idx]?.getValue() || 0) : 0;
+            bridge.setEqBand(i, Math.round(db * 100));
+          }
+        }
+      } catch (_err) {}
+    }
+
+    window.onGlobalAudioState = function (mediaCount) {
+      globalMediaStreams = Number(mediaCount) || 0;
+      refreshSignalUI();
+    };
+
+    window.onNativeMeter = function (pct) {
+      nativeMeterPct = Math.max(0, Math.min(100, Number(pct) || 0));
+      lastNativeMeterTs = Date.now();
+    };
+
     function refreshSignalUI() {
       const hasTrack = Boolean(loadedTrackName);
       const isPlaying = hasTrack && !audio.paused;
@@ -999,6 +1040,10 @@
       const srcLed = document.getElementById('sigLedSource');
       if (hasTrack) {
         srcEl.textContent = isPlaying ? `Playing: ${loadedTrackName}` : `Loaded: ${loadedTrackName}`;
+        srcEl.classList.add('cyan-txt');
+        srcLed.classList.remove('idle');
+      } else if (globalMediaStreams > 0) {
+        srcEl.textContent = `Aktif: Musik / Audio (${globalMediaStreams} aliran)`;
         srcEl.classList.add('cyan-txt');
         srcLed.classList.remove('idle');
       } else {
@@ -1051,8 +1096,10 @@
 
     document.getElementById('sigPermBtn').addEventListener('click', () => {
       const box = document.getElementById('sigNoticeBox');
-      document.getElementById('sigNoticeText').textContent =
-        'Kelola Izin: Pilih file audio lewat "Pilih Audio" dan pastikan izin media/audio browser atau WebView aktif.';
+      const hasBridge = Boolean(window.AndroidDSP);
+      document.getElementById('sigNoticeText').textContent = hasBridge
+        ? 'Status Izin Audio: AudioPlaybackCallback & DSP Bridge native terhubung pada aplikasi.'
+        : 'Kelola Izin: Mode WebView aktif. Untuk deteksi audio global YouTube PiP, hubungkan bridge AndroidDSP native.';
       box.style.display = 'flex';
     });
 
@@ -1064,6 +1111,7 @@
       initAudio();
       if (ctx && ctx.state === 'suspended') await ctx.resume();
       syncAllBands();
+      pushNativeDspState();
       refreshSignalUI();
       const box = document.getElementById('sigNoticeBox');
       document.getElementById('sigNoticeText').textContent =
@@ -1227,6 +1275,7 @@
 
     function updateMixerAudio() {
       syncLrMasterDisplays();
+      pushNativeDspState();
       if (!ctx) return;
       const t = ctx.currentTime;
       const active = dspEnabled && !bypassedModules.mixer;
@@ -1318,6 +1367,7 @@
               valLabels[other][idx].textContent = fmtDb(val);
               applyBandGain(other, idx, val);
             }
+            pushNativeDspState();
             drawMiniEqGraph();
           }
         });
@@ -1375,6 +1425,7 @@
     function updateEffectAudio() {
       document.getElementById('fxFooterStatus').textContent =
         `BASS CTRL ${bassCtrlOn ? bassCtrlPct : 0}% • DE-ESS ${deEsserOn ? deEsserPct : 0}%`;
+      pushNativeDspState();
       if (!ctx) return;
       const t = ctx.currentTime;
       const active = dspEnabled && !bypassedModules.effect;
@@ -1499,7 +1550,6 @@
       updateMixerAudio();
       updateEffectAudio();
       updateDynamicsAudio();
-      requestAnimationFrame(drawMeters);
     }
 
     function applyBandGain(chKey, bandIdx, val) {
@@ -1536,46 +1586,65 @@
     }
 
     function drawMeters() {
-      if (analyserL && analyserR) {
+      const nativeFresh = (Date.now() - lastNativeMeterTs) < 400;
+      let pctL = dspEnabled ? 14 : 4;
+      let pctR = dspEnabled ? 14 : 4;
+
+      if (!audio.paused && analyserL && analyserR) {
         const dL = new Uint8Array(analyserL.frequencyBinCount);
         const dR = new Uint8Array(analyserR.frequencyBinCount);
         analyserL.getByteFrequencyData(dL);
         analyserR.getByteFrequencyData(dR);
-
         const avgL = dL.reduce((a, b) => a + b, 0) / dL.length;
         const avgR = dR.reduce((a, b) => a + b, 0) / dR.length;
-        const pctL = audio.paused ? (dspEnabled ? 14 : 4) : Math.max(8, Math.min(100, Math.round((avgL / 160) * 100)));
-        const pctR = audio.paused ? (dspEnabled ? 14 : 4) : Math.max(8, Math.min(100, Math.round((avgR / 160) * 100)));
-
-        document.getElementById('vuL').style.height = `${pctL}%`;
-        document.getElementById('vuR').style.height = `${pctR}%`;
-        document.getElementById('needleL').style.transform = `translateX(-50%) rotate(${-38 + (pctL / 100) * 76}deg)`;
-        document.getElementById('needleR').style.transform = `translateX(-50%) rotate(${-38 + (pctR / 100) * 76}deg)`;
-
-        const rmsPct = audio.paused ? (dspEnabled ? 15 : 0) : Math.round((pctL + pctR) / 2);
-        const peakPct = audio.paused ? (dspEnabled ? 20 : 0) : Math.min(100, Math.round(Math.max(pctL, pctR) * 1.12));
-        updateLedRow('rmsLedBar', rmsPct);
-        updateLedRow('peakLedBar', peakPct);
+        pctL = Math.max(8, Math.min(100, Math.round((avgL / 160) * 100)));
+        pctR = Math.max(8, Math.min(100, Math.round((avgR / 160) * 100)));
 
         mixVuFills.forEach((el, i) => {
           const srcArr = i === 8 ? dR : dL;
           const bin = srcArr[(i * 6 + 1) % srcArr.length] || avgL;
-          el.style.height = `${audio.paused ? (dspEnabled ? 14 : 5) : Math.max(8, Math.min(100, Math.round((bin / 170) * 100)))}%`;
+          el.style.height = `${Math.max(8, Math.min(100, Math.round((bin / 170) * 100)))}%`;
         });
+      } else if (nativeFresh) {
+        pctL = nativeMeterPct;
+        pctR = Math.max(0, Math.min(100, Math.round(nativeMeterPct * 0.96)));
+        mixVuFills.forEach((el, i) => {
+          const v = Math.max(6, Math.min(100, Math.round(nativeMeterPct * (0.75 + ((i % 4) * 0.1)))));
+          el.style.height = `${v}%`;
+        });
+      } else {
+        mixVuFills.forEach((el) => {
+          el.style.height = `${dspEnabled ? 14 : 5}%`;
+        });
+      }
 
-        if (panner8D && ctx) {
-          const wideAmt = (dspEnabled && !bypassedModules.effect) ? (fxState.widenerPct / 100) * 0.45 : 0;
-          if (spatial8dOn && !audio.paused) {
-            panAngle += 0.015;
-            panner8D.pan.setTargetAtTime(Math.sin(panAngle) * 0.75, ctx.currentTime, 0.03);
-          } else if (wideAmt > 0 && !audio.paused) {
-            panAngle += 0.008;
-            panner8D.pan.setTargetAtTime(Math.sin(panAngle) * wideAmt, ctx.currentTime, 0.04);
-          } else {
-            panner8D.pan.setTargetAtTime(0, ctx.currentTime, 0.05);
-          }
+      document.getElementById('vuL').style.height = `${pctL}%`;
+      document.getElementById('vuR').style.height = `${pctR}%`;
+      document.getElementById('needleL').style.transform = `translateX(-50%) rotate(${-38 + (pctL / 100) * 76}deg)`;
+      document.getElementById('needleR').style.transform = `translateX(-50%) rotate(${-38 + (pctR / 100) * 76}deg)`;
+
+      const rmsPct = (!audio.paused || nativeFresh)
+        ? Math.round((pctL + pctR) / 2)
+        : (dspEnabled ? 15 : 0);
+      const peakPct = (!audio.paused || nativeFresh)
+        ? Math.min(100, Math.round(Math.max(pctL, pctR) * 1.12))
+        : (dspEnabled ? 20 : 0);
+      updateLedRow('rmsLedBar', rmsPct);
+      updateLedRow('peakLedBar', peakPct);
+
+      if (panner8D && ctx) {
+        const wideAmt = (dspEnabled && !bypassedModules.effect) ? (fxState.widenerPct / 100) * 0.45 : 0;
+        if (spatial8dOn && !audio.paused) {
+          panAngle += 0.015;
+          panner8D.pan.setTargetAtTime(Math.sin(panAngle) * 0.75, ctx.currentTime, 0.03);
+        } else if (wideAmt > 0 && !audio.paused) {
+          panAngle += 0.008;
+          panner8D.pan.setTargetAtTime(Math.sin(panAngle) * wideAmt, ctx.currentTime, 0.04);
+        } else {
+          panner8D.pan.setTargetAtTime(0, ctx.currentTime, 0.05);
         }
       }
+
       requestAnimationFrame(drawMeters);
     }
 
@@ -1986,6 +2055,7 @@
     refreshSignalUI();
     syncLrMasterDisplays();
     drawMiniEqGraph();
+    requestAnimationFrame(drawMeters);
   </script>
 </body>
 </html>
