@@ -50,6 +50,7 @@ jobs:
           import android.media.AudioManager;
           import android.media.AudioPlaybackConfiguration;
           import android.media.audiofx.BassBoost;
+          import android.media.audiofx.DynamicsProcessing;
           import android.media.audiofx.Equalizer;
           import android.media.audiofx.Virtualizer;
           import android.media.audiofx.Visualizer;
@@ -70,10 +71,15 @@ jobs:
               private Equalizer equalizer;
               private BassBoost bassBoost;
               private Virtualizer virtualizer;
+              private DynamicsProcessing dynamicsProcessing;
               private Visualizer visualizer;
               private boolean dspEnabled = true;
               private int lastMediaCount = 0;
               private AudioManager.AudioPlaybackCallback playbackCallback;
+
+              private static final float[] BAND_FREQS = new float[]{
+                  31f, 62f, 125f, 250f, 500f, 1000f, 2000f, 4000f, 8000f, 16000f
+              };
 
               public GlobalDspBridge(Context context, WebView webView) {
                   this.context = context;
@@ -163,24 +169,48 @@ jobs:
               }
 
               private void initEffects() {
+                  int effectPriority = 100;
                   try {
                       if (equalizer == null) {
-                          equalizer = new Equalizer(0, 0);
+                          equalizer = new Equalizer(effectPriority, 0);
                       }
                       equalizer.setEnabled(dspEnabled);
                   } catch (Throwable ignored) {}
                   try {
                       if (bassBoost == null) {
-                          bassBoost = new BassBoost(0, 0);
+                          bassBoost = new BassBoost(effectPriority, 0);
                       }
                       bassBoost.setEnabled(dspEnabled);
                   } catch (Throwable ignored) {}
                   try {
                       if (virtualizer == null) {
-                          virtualizer = new Virtualizer(0, 0);
+                          virtualizer = new Virtualizer(effectPriority, 0);
                       }
                       virtualizer.setEnabled(dspEnabled);
                   } catch (Throwable ignored) {}
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                      try {
+                          if (dynamicsProcessing == null) {
+                              DynamicsProcessing.Config.Builder builder =
+                                  new DynamicsProcessing.Config.Builder(
+                                      DynamicsProcessing.VARIANT_FAVOR_FREQUENCY_RESOLUTION,
+                                      2,
+                                      true, 10,
+                                      true, 10,
+                                      true, 10,
+                                      true
+                                  );
+                              DynamicsProcessing.Config cfg = builder.build();
+                              for (int i = 0; i < 10; i++) {
+                                  DynamicsProcessing.EqBand band = new DynamicsProcessing.EqBand(true, BAND_FREQS[i], 0f);
+                                  cfg.setPreEqBandAllChannelsTo(i, band);
+                                  cfg.setPostEqBandAllChannelsTo(i, band);
+                              }
+                              dynamicsProcessing = new DynamicsProcessing(effectPriority, 0, cfg);
+                          }
+                          dynamicsProcessing.setEnabled(dspEnabled);
+                      } catch (Throwable ignored) {}
+                  }
               }
 
               public void startVisualizerSafe() {
@@ -228,9 +258,22 @@ jobs:
               @JavascriptInterface
               public void setDspEnabled(boolean enabled) {
                   dspEnabled = enabled;
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                      try { if (dynamicsProcessing != null) dynamicsProcessing.setEnabled(enabled); } catch (Throwable ignored) {}
+                  }
                   try { if (equalizer != null) equalizer.setEnabled(enabled); } catch (Throwable ignored) {}
                   try { if (bassBoost != null) bassBoost.setEnabled(enabled); } catch (Throwable ignored) {}
                   try { if (virtualizer != null) virtualizer.setEnabled(enabled); } catch (Throwable ignored) {}
+              }
+
+              @JavascriptInterface
+              public void setMasterGain(int gainMb) {
+                  float db = Math.max(-24f, Math.min(12f, gainMb / 100f));
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && dynamicsProcessing != null) {
+                      try {
+                          dynamicsProcessing.setInputGainAllChannelsTo(db);
+                      } catch (Throwable ignored) {}
+                  }
               }
 
               @JavascriptInterface
@@ -253,11 +296,25 @@ jobs:
 
               @JavascriptInterface
               public void setEqBand(int bandIndex, int gainMb) {
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && dynamicsProcessing != null) {
+                      try {
+                          if (bandIndex >= 0 && bandIndex < 10) {
+                              float db = Math.max(-18f, Math.min(18f, gainMb / 100f));
+                              DynamicsProcessing.EqBand band =
+                                  new DynamicsProcessing.EqBand(true, BAND_FREQS[bandIndex], db);
+                              dynamicsProcessing.setPreEqBandAllChannelsTo(bandIndex, band);
+                          }
+                      } catch (Throwable ignored) {}
+                  }
                   try {
-                      if (equalizer != null && bandIndex >= 0 && bandIndex < equalizer.getNumberOfBands()) {
-                          short[] r = equalizer.getBandLevelRange();
-                          short clamped = (short) Math.max(r[0], Math.min(r[1], gainMb));
-                          equalizer.setBandLevel((short) bandIndex, clamped);
+                      if (equalizer != null) {
+                          short numBands = equalizer.getNumberOfBands();
+                          if (numBands > 0) {
+                              short mapped = (short) Math.min(numBands - 1, Math.round((bandIndex / 9.0) * (numBands - 1)));
+                              short[] r = equalizer.getBandLevelRange();
+                              short clamped = (short) Math.max(r[0], Math.min(r[1], gainMb));
+                              equalizer.setBandLevel(mapped, clamped);
+                          }
                       }
                   } catch (Throwable ignored) {}
               }
