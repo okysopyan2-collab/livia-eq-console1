@@ -34,9 +34,203 @@ jobs:
           npm install -g cordova
           cordova create app com.livia.eq "Livia EQ Console"
           cp index.html app/www/index.html
-          sed -i 's|</widget>|    <preference name="Orientation" value="landscape" />\n    <preference name="Fullscreen" value="true" />\n</widget>|' app/config.xml
+          sed -i 's|</widget>|  <preference name="Orientation" value="landscape" />\n</widget>|' app/config.xml
           cd app
           cordova platform add android@13.0.0 --no-telemetry
+
+          JAVA_DIR="platforms/android/app/src/main/java/com/livia/eq"
+          mkdir -p "$JAVA_DIR"
+
+          cat << 'EOF' > "$JAVA_DIR/GlobalDspBridge.java"
+          package com.livia.eq;
+
+          import android.content.Context;
+          import android.media.AudioAttributes;
+          import android.media.AudioManager;
+          import android.media.AudioPlaybackConfiguration;
+          import android.media.audiofx.BassBoost;
+          import android.media.audiofx.Equalizer;
+          import android.media.audiofx.Virtualizer;
+          import android.media.audiofx.Visualizer;
+          import android.os.Build;
+          import android.os.Handler;
+          import android.os.Looper;
+          import android.webkit.JavascriptInterface;
+          import android.webkit.WebView;
+          import java.util.List;
+
+          public class GlobalDspBridge {
+              private final AudioManager audioManager;
+              private final WebView webView;
+              private Equalizer equalizer;
+              private BassBoost bassBoost;
+              private Virtualizer virtualizer;
+              private Visualizer visualizer;
+              private boolean dspEnabled = true;
+              private AudioManager.AudioPlaybackCallback playbackCallback;
+
+              public GlobalDspBridge(Context context, WebView webView) {
+                  this.audioManager = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
+                  this.webView = webView;
+              }
+
+              public void start() {
+                  initEffects();
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && audioManager != null) {
+                      playbackCallback = new AudioManager.AudioPlaybackCallback() {
+                          @Override
+                          public void onPlaybackConfigChanged(List<AudioPlaybackConfiguration> configs) {
+                              int mediaCount = 0;
+                              if (configs != null) {
+                                  for (AudioPlaybackConfiguration cfg : configs) {
+                                      if (cfg.getAudioAttributes() != null &&
+                                          cfg.getAudioAttributes().getUsage() == AudioAttributes.USAGE_MEDIA) {
+                                          mediaCount++;
+                                      }
+                                  }
+                              }
+                              evalJs("if(window.onGlobalAudioState) window.onGlobalAudioState(" + mediaCount + ");");
+                          }
+                      };
+                      audioManager.registerAudioPlaybackCallback(playbackCallback, new Handler(Looper.getMainLooper()));
+                  }
+                  startVisualizer();
+              }
+
+              private void initEffects() {
+                  try {
+                      equalizer = new Equalizer(100, 0);
+                      equalizer.setEnabled(dspEnabled);
+                      bassBoost = new BassBoost(100, 0);
+                      bassBoost.setEnabled(dspEnabled);
+                      virtualizer = new Virtualizer(100, 0);
+                      virtualizer.setEnabled(dspEnabled);
+                  } catch (Exception ignored) {}
+              }
+
+              public void startVisualizer() {
+                  try {
+                      if (visualizer != null) {
+                          visualizer.release();
+                          visualizer = null;
+                      }
+                      visualizer = new Visualizer(0);
+                      int[] range = Visualizer.getCaptureSizeRange();
+                      visualizer.setCaptureSize(range[0]);
+                      visualizer.setDataCaptureListener(new Visualizer.OnDataCaptureListener() {
+                          @Override
+                          public void onWaveFormDataCapture(Visualizer v, byte[] waveform, int rate) {
+                              if (waveform == null || waveform.length == 0) return;
+                              double sum = 0;
+                              for (byte b : waveform) {
+                                  int amp = (b & 0xFF) - 128;
+                                  sum += amp * amp;
+                              }
+                              double rms = Math.sqrt(sum / waveform.length) / 128.0;
+                              int pct = (int) Math.max(0, Math.min(100, rms * 180));
+                              evalJs("if(window.onNativeMeter) window.onNativeMeter(" + pct + ");");
+                          }
+
+                          @Override
+                          public void onFftDataCapture(Visualizer v, byte[] fft, int rate) {}
+                      }, Visualizer.getMaxCaptureRate() / 2, true, false);
+                      visualizer.setEnabled(true);
+                  } catch (Exception ignored) {}
+              }
+
+              @JavascriptInterface
+              public void setDspEnabled(boolean enabled) {
+                  dspEnabled = enabled;
+                  try {
+                      if (equalizer != null) equalizer.setEnabled(enabled);
+                      if (bassBoost != null) bassBoost.setEnabled(enabled);
+                      if (virtualizer != null) virtualizer.setEnabled(enabled);
+                  } catch (Exception ignored) {}
+              }
+
+              @JavascriptInterface
+              public void setSubBass(int strength) {
+                  try {
+                      if (bassBoost != null) {
+                          bassBoost.setStrength((short) Math.max(0, Math.min(1000, strength)));
+                      }
+                  } catch (Exception ignored) {}
+              }
+
+              @JavascriptInterface
+              public void setWidener(int strength) {
+                  try {
+                      if (virtualizer != null) {
+                          virtualizer.setStrength((short) Math.max(0, Math.min(1000, strength)));
+                      }
+                  } catch (Exception ignored) {}
+              }
+
+              @JavascriptInterface
+              public void setEqBand(int bandIndex, int gainMb) {
+                  try {
+                      if (equalizer != null && bandIndex >= 0 && bandIndex < equalizer.getNumberOfBands()) {
+                          short[] r = equalizer.getBandLevelRange();
+                          short clamped = (short) Math.max(r[0], Math.min(r[1], gainMb));
+                          equalizer.setBandLevel((short) bandIndex, clamped);
+                      }
+                  } catch (Exception ignored) {}
+              }
+
+              private void evalJs(final String js) {
+                  if (webView == null) return;
+                  webView.post(new Runnable() {
+                      @Override
+                      public void run() {
+                          webView.evaluateJavascript(js, null);
+                      }
+                  });
+              }
+
+              public void release() {
+                  try {
+                      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && audioManager != null && playbackCallback != null) {
+                          audioManager.unregisterAudioPlaybackCallback(playbackCallback);
+                      }
+                      if (visualizer != null) visualizer.release();
+                      if (equalizer != null) equalizer.release();
+                      if (bassBoost != null) bassBoost.release();
+                      if (virtualizer != null) virtualizer.release();
+                  } catch (Exception ignored) {}
+              }
+          }
+          EOF
+
+          MANIFEST="platforms/android/app/src/main/AndroidManifest.xml"
+          if [ -f "$MANIFEST" ]; then
+            sed -i 's/<manifest/<manifest xmlns:android="http:\/\/schemas.android.com\/apk\/res\/android"/g' "$MANIFEST"
+            if ! grep -q "android.permission.RECORD_AUDIO" "$MANIFEST"; then
+              sed -i 's/<application/<uses-permission android:name="android.permission.RECORD_AUDIO" \/>\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" \/>\n    <application/' "$MANIFEST"
+            fi
+          fi
+
+          MAIN_JAVA="platforms/android/app/src/main/java/com/livia/eq/MainActivity.java"
+          if [ -f "$MAIN_JAVA" ]; then
+            python3 - << 'PYEOF'
+          path = "platforms/android/app/src/main/java/com/livia/eq/MainActivity.java"
+          with open(path, "r", encoding="utf-8") as f:
+              src = f.read()
+
+          hook = """
+                  final android.webkit.WebView wv = (android.webkit.WebView) appView.getView();
+                  final GlobalDspBridge dspBridge = new GlobalDspBridge(this, wv);
+                  wv.addJavascriptInterface(dspBridge, "AndroidDSP");
+                  wv.postDelayed(new Runnable() {
+                      @Override
+                      public void run() { dspBridge.start(); }
+                  }, 800);
+          """
+          if "GlobalDspBridge" not in src and "super.onCreate(savedInstanceState);" in src:
+              src = src.replace("super.onCreate(savedInstanceState);", "super.onCreate(savedInstanceState);" + hook, 1)
+              with open(path, "w", encoding="utf-8") as f:
+                  f.write(src)
+          PYEOF
+          fi
 
           attempt=1
           max_attempts=4
@@ -45,7 +239,7 @@ jobs:
               echo "Gagal setelah $max_attempts percobaan."
               exit 1
             fi
-            echo "Build gagal (kemungkinan rate limit 429). Mencoba lagi percobaan ke-$((attempt+1)) dalam 20 detik..."
+            echo "Build gagal (kemungkinan rate limit 429). Mencoba lagi percobaan ke-$((attempt+1))"
             attempt=$((attempt+1))
             sleep 20
           done
