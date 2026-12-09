@@ -926,7 +926,7 @@
       { id: 'master', label: 'MASTER', color: '#ef4444', min: -24, max: 12, step: 0.5, val: 0, unit: ' dB', on: true, isMaster: true }
     ];
 
-    const STORAGE_KEY = 'livia_console_presets_v12';
+    const STORAGE_KEY = 'livia_console_presets_v13';
     const audio = new Audio();
     audio.crossOrigin = 'anonymous';
     const localVideo = document.getElementById('localVideo');
@@ -1020,6 +1020,10 @@
       try {
         const effDsp = dspEnabled && !bypassedModules.signal;
         if (typeof bridge.setDspEnabled === 'function') bridge.setDspEnabled(effDsp);
+        if (typeof bridge.setMasterGain === 'function') {
+          const masterDb = (dspEnabled && !bypassedModules.mixer && mixState[9]?.on) ? mixState[9].val : 0;
+          bridge.setMasterGain(Math.round(masterDb * 100));
+        }
 
         const mixerActive = dspEnabled && !bypassedModules.mixer;
         const lowDb = mixerActive && mixState[3]?.on ? mixState[3].val : 0;
