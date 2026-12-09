@@ -421,7 +421,7 @@
     .sig-sub-caption { font-size: 0.5rem; font-weight: 800; color: var(--muted); letter-spacing: 1px; text-align: center; }
     .sig-flow-container { background: #090d13; border: 1px solid #222c3c; border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
     .sig-flow-grid { display: grid; grid-template-columns: 1fr auto 1fr auto 1fr; align-items: center; gap: 4px; }
-    .sig-node-box { background: #0d121a; border: 1px solid #273244; border-radius: 6px; padding: 7px; min-height: 76px; display: flex; flex-direction: column; justify-content: space-between; cursor: pointer; }
+    .sig-node-box { background: #0d121a; border: 1px solid #273244; border-radius: 6px; padding: 7px; min-height: 84px; display: flex; flex-direction: column; justify-content: space-between; cursor: pointer; }
     .sig-node-box.active-route { border-color: var(--cyan); box-shadow: inset 0 0 0 1px rgba(34, 211, 238, 0.25); }
     .sig-node-head { display: flex; align-items: center; gap: 5px; font-size: 0.52rem; font-weight: 700; color: var(--muted); }
     .sig-node-val { text-align: center; font-size: 0.6rem; font-weight: 800; color: #e2e8f0; padding: 4px 2px; }
@@ -798,12 +798,13 @@
             <div class="sig-sub-caption">LIVIA PROJECT &nbsp;/&nbsp; ALUR SINYAL</div>
 
             <div class="sig-flow-grid">
-              <div id="sigSourceCard" class="sig-node-box">
+              <div id="sigSourceCard" class="sig-node-box active-route">
                 <div class="sig-node-head">
-                  <span id="sigLedSource" class="led-bulb idle"></span>
+                  <span id="sigLedSource" class="led-bulb"></span>
                   <span>Aplikasi sumber</span>
                 </div>
-                <div id="sigSourceVal" class="sig-node-val">Tidak ada aplikasi aktif</div>
+                <div id="sigSourceVal" class="sig-node-val cyan-txt">Tidak ada aplikasi aktif</div>
+                <div style="height:6px;"></div>
               </div>
 
               <div class="sig-connector"></div>
@@ -814,6 +815,7 @@
                   <span>Mesin suara</span>
                 </div>
                 <div id="sigEngineVal" class="sig-node-val cyan-txt">DSP aktif (Hardware FX)</div>
+                <div style="height:6px;"></div>
               </div>
 
               <div class="sig-connector"></div>
@@ -823,15 +825,16 @@
                   <span id="sigLedOutput" class="led-bulb"></span>
                   <span>Keluaran audio</span>
                 </div>
-                <div id="sigOutputVal" class="sig-node-val cyan-txt">TWS</div>
+                <div id="sigOutputVal" class="sig-node-val cyan-txt">Speaker perangkat</div>
+                <div style="height:6px;"></div>
               </div>
             </div>
 
             <div class="sig-route-strip">
               <div id="sigRouteSummary">Alur pemrosesan • DSP Aktif</div>
               <div class="sig-out-pills">
-                <button class="sig-out-chip" data-out="Speaker">Speaker</button>
-                <button class="sig-out-chip selected-out" data-out="TWS">BT / TWS</button>
+                <button class="sig-out-chip selected-out" data-out="Speaker">Speaker</button>
+                <button class="sig-out-chip" data-out="TWS">BT</button>
                 <button class="sig-out-chip" data-out="AUX">AUX</button>
                 <button class="sig-out-chip" data-out="USB">USB</button>
               </div>
@@ -841,7 +844,7 @@
           <div class="sig-3-cards">
             <div class="sig-info-card bt-card">
               <div class="sig-info-lbl">Bluetooth</div>
-              <div id="sigBtStatus" class="sig-info-val">TWS</div>
+              <div id="sigBtStatus" class="sig-info-val">Tidak terhubung</div>
             </div>
             <div class="sig-info-card aux-card">
               <div class="sig-info-lbl">Kabel / AUX</div>
@@ -849,7 +852,7 @@
             </div>
             <div class="sig-info-card out-card">
               <div class="sig-info-lbl">Keluaran audio</div>
-              <div id="sigOutStatus" class="sig-info-val">TWS</div>
+              <div id="sigOutStatus" class="sig-info-val">Speaker perangkat</div>
             </div>
           </div>
 
@@ -923,7 +926,7 @@
       { id: 'master', label: 'MASTER', color: '#ef4444', min: -24, max: 12, step: 0.5, val: 0, unit: ' dB', on: true, isMaster: true }
     ];
 
-    const STORAGE_KEY = 'livia_console_presets_v10';
+    const STORAGE_KEY = 'livia_console_presets_v12';
     const audio = new Audio();
     audio.crossOrigin = 'anonymous';
     const localVideo = document.getElementById('localVideo');
@@ -953,7 +956,7 @@
     const fxState = { subsonicHz: 20, subBassDb: 3.7, widenerPct: 0, driveDb: 4.0 };
     const bypassedModules = { mixer: false, eq30: false, param: false, effect: false, dyn: false, signal: false };
 
-    let selectedOutputRoute = 'TWS';
+    let selectedOutputRoute = 'Speaker';
     let loadedTrackName = '';
     let activeMediaKind = 'none';
     let globalMediaStreams = 0;
@@ -1017,24 +1020,36 @@
       try {
         const effDsp = dspEnabled && !bypassedModules.signal;
         if (typeof bridge.setDspEnabled === 'function') bridge.setDspEnabled(effDsp);
+
+        const mixerActive = dspEnabled && !bypassedModules.mixer;
+        const lowDb = mixerActive && mixState[3]?.on ? mixState[3].val : 0;
+        const midDb = mixerActive && mixState[4]?.on ? mixState[4].val : 0;
+        const highDb = mixerActive && mixState[5]?.on ? mixState[5].val : 0;
+        const bassDb = mixerActive && mixState[6]?.on ? mixState[6].val : 0;
+
         if (typeof bridge.setSubBass === 'function') {
-          const bassVal = (dspEnabled && !bypassedModules.effect && bassCtrlOn)
-            ? Math.max(0, Math.min(1000, Math.round(((fxState.subBassDb + 6) / 18) * 1000)))
-            : 0;
+          const fxBass = (dspEnabled && !bypassedModules.effect && bassCtrlOn) ? fxState.subBassDb : 0;
+          const totalBass = Math.max(-6, Math.min(12, fxBass + bassDb));
+          const bassVal = Math.max(0, Math.min(1000, Math.round(((totalBass + 6) / 18) * 1000)));
           bridge.setSubBass(bassVal);
         }
+
         if (typeof bridge.setWidener === 'function') {
           const wideVal = (dspEnabled && !bypassedModules.effect)
             ? Math.max(0, Math.min(1000, Math.round(fxState.widenerPct * 10)))
             : 0;
           bridge.setWidener(wideVal);
         }
+
         if (typeof bridge.setEqBand === 'function' && faderCtrls.L.length) {
           const eqCount = Math.min(10, faderCtrls.L.length);
           for (let i = 0; i < eqCount; i++) {
             const idx = Math.round((i / Math.max(1, eqCount - 1)) * (FREQS.length - 1));
-            const db = (dspEnabled && !bypassedModules.eq30) ? (faderCtrls.L[idx]?.getValue() || 0) : 0;
-            bridge.setEqBand(i, Math.round(db * 100));
+            const hz = FREQS[idx]?.hz || 1000;
+            const eq30Db = (dspEnabled && !bypassedModules.eq30) ? (faderCtrls.L[idx]?.getValue() || 0) : 0;
+            const mixOffset = hz < 150 ? (lowDb + bassDb * 0.5) : (hz < 3200 ? midDb : highDb);
+            const totalDb = eq30Db + mixOffset;
+            bridge.setEqBand(i, Math.round(totalDb * 100));
           }
         }
       } catch (_err) {}
@@ -1050,10 +1065,19 @@
       lastNativeMeterTs = Date.now();
     };
 
+    function getOutputLabel(route) {
+      if (route === 'Speaker') return 'Speaker perangkat';
+      if (route === 'TWS') return 'BT / TWS';
+      if (route === 'AUX') return 'Kabel / AUX';
+      if (route === 'USB') return 'USB Audio';
+      return route || 'Speaker perangkat';
+    }
+
     function refreshSignalUI() {
       const hasTrack = Boolean(loadedTrackName);
       const isPlaying = hasTrack && isAnyLocalPlaying();
       const engineActive = dspEnabled && !bypassedModules.signal;
+      const outLabel = getOutputLabel(selectedOutputRoute);
 
       const srcEl = document.getElementById('sigSourceVal');
       const srcLed = document.getElementById('sigLedSource');
@@ -1068,8 +1092,8 @@
         srcLed.classList.remove('idle');
       } else {
         srcEl.textContent = 'Tidak ada aplikasi aktif';
-        srcEl.classList.remove('cyan-txt');
-        srcLed.classList.add('idle');
+        srcEl.classList.add('cyan-txt');
+        srcLed.classList.remove('idle');
       }
 
       const engEl = document.getElementById('sigEngineVal');
@@ -1081,19 +1105,19 @@
         engEl.textContent = 'Signal Bypass';
         engLed.classList.add('off');
       } else {
-        engEl.textContent = 'DSP aktif (WebAudio + FX)';
+        engEl.textContent = 'DSP aktif (Hardware FX)';
         engLed.classList.remove('off');
       }
 
-      document.getElementById('sigOutputVal').textContent = selectedOutputRoute;
+      document.getElementById('sigOutputVal').textContent = outLabel;
       document.getElementById('sigLedOutput').classList.toggle('off', !dspEnabled);
-      document.getElementById('sigOutStatus').textContent = selectedOutputRoute;
-      document.getElementById('sigBtStatus').textContent = selectedOutputRoute === 'TWS' ? 'TWS' : (selectedOutputRoute === 'Speaker' ? 'Standby' : 'Linked');
-      document.getElementById('sigAuxStatus').textContent = selectedOutputRoute === 'AUX' ? 'AUX Jack Aktif' : 'Tidak ada kabel';
+      document.getElementById('sigOutStatus').textContent = outLabel;
+      document.getElementById('sigBtStatus').textContent = selectedOutputRoute === 'TWS' ? 'TWS Terhubung' : 'Tidak terhubung';
+      document.getElementById('sigAuxStatus').textContent = selectedOutputRoute === 'AUX' ? 'Kabel AUX aktif' : 'Tidak ada kabel';
       document.getElementById('sigRouteSummary').textContent = engineActive
-        ? `Alur pemrosesan • DSP Aktif (${selectedOutputRoute})`
+        ? 'Alur pemrosesan • DSP Aktif'
         : 'Alur pemrosesan • Bypass / Off';
-      document.getElementById('sigBottomHint').textContent = `DSP terhubung ke output • ${selectedOutputRoute}`;
+      document.getElementById('sigBottomHint').textContent = 'Android DSP terhubung ke output';
 
       document.querySelectorAll('.sig-out-chip').forEach((chip) => {
         chip.classList.toggle('selected-out', chip.getAttribute('data-out') === selectedOutputRoute);
@@ -1102,7 +1126,7 @@
 
     document.querySelectorAll('.sig-out-chip').forEach((chip) => {
       chip.addEventListener('click', () => {
-        selectedOutputRoute = chip.getAttribute('data-out') || 'TWS';
+        selectedOutputRoute = chip.getAttribute('data-out') || 'Speaker';
         refreshSignalUI();
       });
     });
@@ -1110,7 +1134,7 @@
     document.getElementById('sigInfoBtn').addEventListener('click', () => {
       const box = document.getElementById('sigNoticeBox');
       document.getElementById('sigNoticeText').textContent =
-        'Info & Privasi: Pemrosesan EQ, Parametric, Effect, dan Dynamics berjalan lokal di perangkat tanpa mengirim data keluar.';
+        'Info & Privasi: DSP memproses sinyal audio secara lokal di perangkat tanpa mengirim data keluar.';
       box.style.display = 'flex';
     });
 
@@ -1130,12 +1154,17 @@
     document.getElementById('sigConnectBtn').addEventListener('click', async () => {
       initAudio();
       if (ctx && ctx.state === 'suspended') await ctx.resume();
+      try {
+        if (window.AndroidDSP && typeof window.AndroidDSP.refreshActiveAudioState === 'function') {
+          window.AndroidDSP.refreshActiveAudioState();
+        }
+      } catch (_err) {}
       syncAllBands();
       pushNativeDspState();
       refreshSignalUI();
       const box = document.getElementById('sigNoticeBox');
       document.getElementById('sigNoticeText').textContent =
-        `Rute sinyal tersambung ke output: ${selectedOutputRoute} (${dspEnabled ? 'DSP ON' : 'DSP OFF'}).`;
+        `Rute sinyal tersambung ke output: ${getOutputLabel(selectedOutputRoute)} (${dspEnabled ? 'DSP ON' : 'DSP OFF'}).`;
       box.style.display = 'flex';
     });
 
