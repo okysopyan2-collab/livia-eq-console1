@@ -56,6 +56,8 @@ jobs:
           import android.os.Build;
           import android.os.Handler;
           import android.os.Looper;
+          import android.view.View;
+          import android.view.ViewGroup;
           import android.webkit.JavascriptInterface;
           import android.webkit.WebView;
           import java.util.List;
@@ -63,19 +65,42 @@ jobs:
           public class GlobalDspBridge {
               private final Context context;
               private final AudioManager audioManager;
-              private final WebView webView;
+              private WebView webView;
               private final Handler mainHandler = new Handler(Looper.getMainLooper());
               private Equalizer equalizer;
               private BassBoost bassBoost;
               private Virtualizer virtualizer;
               private Visualizer visualizer;
               private boolean dspEnabled = true;
+              private int lastMediaCount = 0;
               private AudioManager.AudioPlaybackCallback playbackCallback;
 
               public GlobalDspBridge(Context context, WebView webView) {
                   this.context = context;
                   this.audioManager = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
                   this.webView = webView;
+              }
+
+              public void attachWebView(WebView wv) {
+                  if (wv == null) return;
+                  this.webView = wv;
+                  try {
+                      wv.getSettings().setJavaScriptEnabled(true);
+                      wv.addJavascriptInterface(this, "AndroidDSP");
+                  } catch (Throwable ignored) {}
+              }
+
+              public static WebView findWebView(View root) {
+                  if (root == null) return null;
+                  if (root instanceof WebView) return (WebView) root;
+                  if (root instanceof ViewGroup) {
+                      ViewGroup vg = (ViewGroup) root;
+                      for (int i = 0; i < vg.getChildCount(); i++) {
+                          WebView found = findWebView(vg.getChildAt(i));
+                          if (found != null) return found;
+                      }
+                  }
+                  return null;
               }
 
               public void start() {
@@ -97,13 +122,44 @@ jobs:
                                           }
                                       }
                                   }
-                                  evalJs("if(window.onGlobalAudioState) window.onGlobalAudioState(" + mediaCount + ");");
+                                  lastMediaCount = mediaCount;
+                                  pushAudioState();
                               }
                           };
                           audioManager.registerAudioPlaybackCallback(playbackCallback, mainHandler);
                       } catch (Throwable ignored) {}
                   }
                   startVisualizerSafe();
+                  refreshActiveAudioState();
+              }
+
+              @JavascriptInterface
+              public void refreshActiveAudioState() {
+                  int count = lastMediaCount;
+                  try {
+                      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && audioManager != null) {
+                          List<AudioPlaybackConfiguration> configs = audioManager.getActivePlaybackConfigurations();
+                          int activeMedia = 0;
+                          if (configs != null) {
+                              for (AudioPlaybackConfiguration cfg : configs) {
+                                  if (cfg.getAudioAttributes() != null &&
+                                      cfg.getAudioAttributes().getUsage() == AudioAttributes.USAGE_MEDIA) {
+                                      activeMedia++;
+                                  }
+                              }
+                          }
+                          if (activeMedia > 0) count = activeMedia;
+                      }
+                      if (count == 0 && audioManager != null && audioManager.isMusicActive()) {
+                          count = 1;
+                      }
+                  } catch (Throwable ignored) {}
+                  lastMediaCount = count;
+                  pushAudioState();
+              }
+
+              private void pushAudioState() {
+                  evalJs("if(window.onGlobalAudioState) window.onGlobalAudioState(" + lastMediaCount + ");");
               }
 
               private void initEffects() {
@@ -245,43 +301,71 @@ jobs:
                               requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO}, 1001);
                           }
                       }
-                      android.view.View engineView = null;
-                      try {
-                          if (appView != null && appView.getEngine() != null) {
-                              engineView = appView.getEngine().getView();
+                      final android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
+                      h.postDelayed(new Runnable() {
+                          @Override
+                          public void run() {
+                              bindLiviaBridge();
                           }
-                      } catch (Throwable ignoredInner) {}
-                      if (engineView == null && appView != null) {
-                          engineView = appView.getView();
-                      }
-                      if (engineView instanceof android.webkit.WebView) {
-                          final android.webkit.WebView wv = (android.webkit.WebView) engineView;
-                          final GlobalDspBridge dspBridge = new GlobalDspBridge(this, wv);
-                          wv.addJavascriptInterface(dspBridge, "AndroidDSP");
-                          this.liviaDspBridge = dspBridge;
-                          wv.postDelayed(new Runnable() {
-                              @Override
-                              public void run() { dspBridge.start(); }
-                          }, 1200);
-                      }
+                      }, 2500);
                   } catch (Throwable ignored) {}
           """
-          perm_hook = """
+          extra_methods = """
               private GlobalDspBridge liviaDspBridge;
+
+              private void bindLiviaBridge() {
+                  try {
+                      android.view.View candidate = null;
+                      try {
+                          if (appView != null && appView.getEngine() != null) {
+                              candidate = appView.getEngine().getView();
+                          }
+                      } catch (Throwable ignoredInner) {}
+                      if (candidate == null && appView != null) {
+                          candidate = appView.getView();
+                      }
+                      android.webkit.WebView wv = GlobalDspBridge.findWebView(candidate);
+                      if (wv == null && getWindow() != null) {
+                          wv = GlobalDspBridge.findWebView(getWindow().getDecorView());
+                      }
+                      if (wv != null) {
+                          if (this.liviaDspBridge == null) {
+                              this.liviaDspBridge = new GlobalDspBridge(this, wv);
+                          }
+                          this.liviaDspBridge.attachWebView(wv);
+                          this.liviaDspBridge.start();
+                      }
+                  } catch (Throwable ignored) {}
+              }
+
+              @Override
+              public void onResume() {
+                  super.onResume();
+                  new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(new Runnable() {
+                      @Override
+                      public void run() {
+                          bindLiviaBridge();
+                          if (liviaDspBridge != null) {
+                              liviaDspBridge.refreshActiveAudioState();
+                          }
+                      }
+                  }, 500);
+              }
 
               @Override
               public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
                   super.onRequestPermissionsResult(requestCode, permissions, grantResults);
                   if (requestCode == 1001 && liviaDspBridge != null) {
                       liviaDspBridge.startVisualizerSafe();
+                      liviaDspBridge.refreshActiveAudioState();
                   }
               }
           """
-          if "GlobalDspBridge" not in src and "super.onCreate(savedInstanceState);" in src:
+          if "bindLiviaBridge" not in src and "super.onCreate(savedInstanceState);" in src:
               src = src.replace("super.onCreate(savedInstanceState);", "super.onCreate(savedInstanceState);" + hook, 1)
               last_brace = src.rfind("}")
               if last_brace != -1:
-                  src = src[:last_brace] + perm_hook + "\n}\n"
+                  src = src[:last_brace] + extra_methods + "\n}\n"
               with open(path, "w", encoding="utf-8") as f:
                   f.write(src)
           PYEOF
