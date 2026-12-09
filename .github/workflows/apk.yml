@@ -45,6 +45,7 @@ jobs:
           package com.livia.eq;
 
           import android.content.Context;
+          import android.content.pm.PackageManager;
           import android.media.AudioAttributes;
           import android.media.AudioManager;
           import android.media.AudioPlaybackConfiguration;
@@ -60,8 +61,10 @@ jobs:
           import java.util.List;
 
           public class GlobalDspBridge {
+              private final Context context;
               private final AudioManager audioManager;
               private final WebView webView;
+              private final Handler mainHandler = new Handler(Looper.getMainLooper());
               private Equalizer equalizer;
               private BassBoost bassBoost;
               private Virtualizer virtualizer;
@@ -70,6 +73,7 @@ jobs:
               private AudioManager.AudioPlaybackCallback playbackCallback;
 
               public GlobalDspBridge(Context context, WebView webView) {
+                  this.context = context;
                   this.audioManager = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
                   this.webView = webView;
               }
@@ -77,49 +81,66 @@ jobs:
               public void start() {
                   initEffects();
                   if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && audioManager != null) {
-                      playbackCallback = new AudioManager.AudioPlaybackCallback() {
-                          @Override
-                          public void onPlaybackConfigChanged(List<AudioPlaybackConfiguration> configs) {
-                              int mediaCount = 0;
-                              if (configs != null) {
-                                  for (AudioPlaybackConfiguration cfg : configs) {
-                                      if (cfg.getAudioAttributes() != null &&
-                                          cfg.getAudioAttributes().getUsage() == AudioAttributes.USAGE_MEDIA) {
-                                          mediaCount++;
+                      try {
+                          playbackCallback = new AudioManager.AudioPlaybackCallback() {
+                              @Override
+                              public void onPlaybackConfigChanged(List<AudioPlaybackConfiguration> configs) {
+                                  int mediaCount = 0;
+                                  if (configs != null) {
+                                      for (AudioPlaybackConfiguration cfg : configs) {
+                                          if (cfg.getAudioAttributes() != null &&
+                                              cfg.getAudioAttributes().getUsage() == AudioAttributes.USAGE_MEDIA) {
+                                              mediaCount++;
+                                          }
                                       }
                                   }
+                                  evalJs("if(window.onGlobalAudioState) window.onGlobalAudioState(" + mediaCount + ");");
                               }
-                              evalJs("if(window.onGlobalAudioState) window.onGlobalAudioState(" + mediaCount + ");");
-                          }
-                      };
-                      audioManager.registerAudioPlaybackCallback(playbackCallback, new Handler(Looper.getMainLooper()));
+                          };
+                          audioManager.registerAudioPlaybackCallback(playbackCallback, mainHandler);
+                      } catch (Throwable ignored) {}
                   }
-                  startVisualizer();
+                  startVisualizerSafe();
               }
 
               private void initEffects() {
                   try {
-                      equalizer = new Equalizer(100, 0);
+                      equalizer = new Equalizer(0, 0);
                       equalizer.setEnabled(dspEnabled);
-                      bassBoost = new BassBoost(100, 0);
+                  } catch (Throwable ignored) {}
+                  try {
+                      bassBoost = new BassBoost(0, 0);
                       bassBoost.setEnabled(dspEnabled);
-                      virtualizer = new Virtualizer(100, 0);
+                  } catch (Throwable ignored) {}
+                  try {
+                      virtualizer = new Virtualizer(0, 0);
                       virtualizer.setEnabled(dspEnabled);
-                  } catch (Exception ignored) {}
+                  } catch (Throwable ignored) {}
               }
 
-              public void startVisualizer() {
+              public void startVisualizerSafe() {
                   try {
+                      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                          if (context.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)
+                                  != PackageManager.PERMISSION_GRANTED) {
+                              return;
+                          }
+                      }
                       if (visualizer != null) {
-                          visualizer.release();
+                          try { visualizer.setEnabled(false); } catch (Throwable ignored) {}
+                          try { visualizer.release(); } catch (Throwable ignored) {}
                           visualizer = null;
                       }
-                      visualizer = new Visualizer(0);
+                      Visualizer viz = new Visualizer(0);
                       int[] range = Visualizer.getCaptureSizeRange();
-                      visualizer.setCaptureSize(range[0]);
-                      visualizer.setDataCaptureListener(new Visualizer.OnDataCaptureListener() {
+                      if (range != null && range.length > 0) {
+                          viz.setCaptureSize(range[0]);
+                      }
+                      int rate = Visualizer.getMaxCaptureRate() / 2;
+                      if (rate <= 0) rate = 10000;
+                      viz.setDataCaptureListener(new Visualizer.OnDataCaptureListener() {
                           @Override
-                          public void onWaveFormDataCapture(Visualizer v, byte[] waveform, int rate) {
+                          public void onWaveFormDataCapture(Visualizer v, byte[] waveform, int samplingRate) {
                               if (waveform == null || waveform.length == 0) return;
                               double sum = 0;
                               for (byte b : waveform) {
@@ -132,20 +153,19 @@ jobs:
                           }
 
                           @Override
-                          public void onFftDataCapture(Visualizer v, byte[] fft, int rate) {}
-                      }, Visualizer.getMaxCaptureRate() / 2, true, false);
-                      visualizer.setEnabled(true);
-                  } catch (Exception ignored) {}
+                          public void onFftDataCapture(Visualizer v, byte[] fft, int samplingRate) {}
+                      }, rate, true, false);
+                      viz.setEnabled(true);
+                      visualizer = viz;
+                  } catch (Throwable ignored) {}
               }
 
               @JavascriptInterface
               public void setDspEnabled(boolean enabled) {
                   dspEnabled = enabled;
-                  try {
-                      if (equalizer != null) equalizer.setEnabled(enabled);
-                      if (bassBoost != null) bassBoost.setEnabled(enabled);
-                      if (virtualizer != null) virtualizer.setEnabled(enabled);
-                  } catch (Exception ignored) {}
+                  try { if (equalizer != null) equalizer.setEnabled(enabled); } catch (Throwable ignored) {}
+                  try { if (bassBoost != null) bassBoost.setEnabled(enabled); } catch (Throwable ignored) {}
+                  try { if (virtualizer != null) virtualizer.setEnabled(enabled); } catch (Throwable ignored) {}
               }
 
               @JavascriptInterface
@@ -154,7 +174,7 @@ jobs:
                       if (bassBoost != null) {
                           bassBoost.setStrength((short) Math.max(0, Math.min(1000, strength)));
                       }
-                  } catch (Exception ignored) {}
+                  } catch (Throwable ignored) {}
               }
 
               @JavascriptInterface
@@ -163,7 +183,7 @@ jobs:
                       if (virtualizer != null) {
                           virtualizer.setStrength((short) Math.max(0, Math.min(1000, strength)));
                       }
-                  } catch (Exception ignored) {}
+                  } catch (Throwable ignored) {}
               }
 
               @JavascriptInterface
@@ -174,29 +194,21 @@ jobs:
                           short clamped = (short) Math.max(r[0], Math.min(r[1], gainMb));
                           equalizer.setBandLevel((short) bandIndex, clamped);
                       }
-                  } catch (Exception ignored) {}
+                  } catch (Throwable ignored) {}
               }
 
               private void evalJs(final String js) {
                   if (webView == null) return;
-                  webView.post(new Runnable() {
-                      @Override
-                      public void run() {
-                          webView.evaluateJavascript(js, null);
-                      }
-                  });
-              }
-
-              public void release() {
                   try {
-                      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && audioManager != null && playbackCallback != null) {
-                          audioManager.unregisterAudioPlaybackCallback(playbackCallback);
-                      }
-                      if (visualizer != null) visualizer.release();
-                      if (equalizer != null) equalizer.release();
-                      if (bassBoost != null) bassBoost.release();
-                      if (virtualizer != null) virtualizer.release();
-                  } catch (Exception ignored) {}
+                      webView.post(new Runnable() {
+                          @Override
+                          public void run() {
+                              try {
+                                  webView.evaluateJavascript(js, null);
+                              } catch (Throwable ignored) {}
+                          }
+                      });
+                  } catch (Throwable ignored) {}
               }
           }
           EOF
@@ -217,13 +229,24 @@ jobs:
               src = f.read()
 
           hook = """
-                  final android.webkit.WebView wv = (android.webkit.WebView) appView.getView();
-                  final GlobalDspBridge dspBridge = new GlobalDspBridge(this, wv);
-                  wv.addJavascriptInterface(dspBridge, "AndroidDSP");
-                  wv.postDelayed(new Runnable() {
-                      @Override
-                      public void run() { dspBridge.start(); }
-                  }, 800);
+                  try {
+                      if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
+                          if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)
+                                  != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                              requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO}, 1001);
+                          }
+                      }
+                      final android.view.View rawView = (appView != null) ? appView.getView() : null;
+                      if (rawView instanceof android.webkit.WebView) {
+                          final android.webkit.WebView wv = (android.webkit.WebView) rawView;
+                          final GlobalDspBridge dspBridge = new GlobalDspBridge(this, wv);
+                          wv.addJavascriptInterface(dspBridge, "AndroidDSP");
+                          wv.postDelayed(new Runnable() {
+                              @Override
+                              public void run() { dspBridge.start(); }
+                          }, 1200);
+                      }
+                  } catch (Throwable ignored) {}
           """
           if "GlobalDspBridge" not in src and "super.onCreate(savedInstanceState);" in src:
               src = src.replace("super.onCreate(savedInstanceState);", "super.onCreate(savedInstanceState);" + hook, 1)
