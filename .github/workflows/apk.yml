@@ -82,6 +82,9 @@ jobs:
                   initEffects();
                   if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && audioManager != null) {
                       try {
+                          if (playbackCallback != null) {
+                              audioManager.unregisterAudioPlaybackCallback(playbackCallback);
+                          }
                           playbackCallback = new AudioManager.AudioPlaybackCallback() {
                               @Override
                               public void onPlaybackConfigChanged(List<AudioPlaybackConfiguration> configs) {
@@ -105,15 +108,21 @@ jobs:
 
               private void initEffects() {
                   try {
-                      equalizer = new Equalizer(0, 0);
+                      if (equalizer == null) {
+                          equalizer = new Equalizer(0, 0);
+                      }
                       equalizer.setEnabled(dspEnabled);
                   } catch (Throwable ignored) {}
                   try {
-                      bassBoost = new BassBoost(0, 0);
+                      if (bassBoost == null) {
+                          bassBoost = new BassBoost(0, 0);
+                      }
                       bassBoost.setEnabled(dspEnabled);
                   } catch (Throwable ignored) {}
                   try {
-                      virtualizer = new Virtualizer(0, 0);
+                      if (virtualizer == null) {
+                          virtualizer = new Virtualizer(0, 0);
+                      }
                       virtualizer.setEnabled(dspEnabled);
                   } catch (Throwable ignored) {}
               }
@@ -236,11 +245,20 @@ jobs:
                               requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO}, 1001);
                           }
                       }
-                      final android.view.View rawView = (appView != null) ? appView.getView() : null;
-                      if (rawView instanceof android.webkit.WebView) {
-                          final android.webkit.WebView wv = (android.webkit.WebView) rawView;
+                      android.view.View engineView = null;
+                      try {
+                          if (appView != null && appView.getEngine() != null) {
+                              engineView = appView.getEngine().getView();
+                          }
+                      } catch (Throwable ignoredInner) {}
+                      if (engineView == null && appView != null) {
+                          engineView = appView.getView();
+                      }
+                      if (engineView instanceof android.webkit.WebView) {
+                          final android.webkit.WebView wv = (android.webkit.WebView) engineView;
                           final GlobalDspBridge dspBridge = new GlobalDspBridge(this, wv);
                           wv.addJavascriptInterface(dspBridge, "AndroidDSP");
+                          this.liviaDspBridge = dspBridge;
                           wv.postDelayed(new Runnable() {
                               @Override
                               public void run() { dspBridge.start(); }
@@ -248,8 +266,22 @@ jobs:
                       }
                   } catch (Throwable ignored) {}
           """
+          perm_hook = """
+              private GlobalDspBridge liviaDspBridge;
+
+              @Override
+              public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+                  super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+                  if (requestCode == 1001 && liviaDspBridge != null) {
+                      liviaDspBridge.startVisualizerSafe();
+                  }
+              }
+          """
           if "GlobalDspBridge" not in src and "super.onCreate(savedInstanceState);" in src:
               src = src.replace("super.onCreate(savedInstanceState);", "super.onCreate(savedInstanceState);" + hook, 1)
+              last_brace = src.rfind("}")
+              if last_brace != -1:
+                  src = src[:last_brace] + perm_hook + "\n}\n"
               with open(path, "w", encoding="utf-8") as f:
                   f.write(src)
           PYEOF
