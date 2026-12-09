@@ -41,16 +41,72 @@ jobs:
           JAVA_DIR="platforms/android/app/src/main/java/com/livia/eq"
           mkdir -p "$JAVA_DIR"
 
+          cat << 'EOF' > "$JAVA_DIR/DspForegroundService.java"
+          package com.livia.eq;
+
+          import android.app.Notification;
+          import android.app.NotificationChannel;
+          import android.app.NotificationManager;
+          import android.app.Service;
+          import android.content.Intent;
+          import android.content.pm.ServiceInfo;
+          import android.os.Build;
+          import android.os.IBinder;
+
+          public class DspForegroundService extends Service {
+              private static final String CHANNEL_ID = "livia_dsp_channel";
+
+              @Override
+              public void onCreate() {
+                  super.onCreate();
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                      NotificationChannel ch = new NotificationChannel(
+                          CHANNEL_ID,
+                          "Livia Pro Audio DSP",
+                          NotificationManager.IMPORTANCE_LOW
+                      );
+                      NotificationManager nm = getSystemService(NotificationManager.class);
+                      if (nm != null) nm.createNotificationChannel(ch);
+                  }
+                  Notification.Builder b = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                      ? new Notification.Builder(this, CHANNEL_ID)
+                      : new Notification.Builder(this);
+                  Notification notif = b
+                      .setContentTitle("Livia Console DSP Aktif")
+                      .setContentText("Memproses audio sistem secara real-time")
+                      .setSmallIcon(android.R.drawable.ic_media_play)
+                      .build();
+
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                      startForeground(101, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
+                  } else {
+                      startForeground(101, notif);
+                  }
+              }
+
+              @Override
+              public int onStartCommand(Intent intent, int flags, int startId) {
+                  return START_STICKY;
+              }
+
+              @Override
+              public IBinder onBind(Intent intent) {
+                  return null;
+              }
+          }
+          EOF
+
           cat << 'EOF' > "$JAVA_DIR/GlobalDspBridge.java"
           package com.livia.eq;
 
           import android.content.Context;
+          import android.content.Intent;
           import android.content.pm.PackageManager;
           import android.media.AudioAttributes;
           import android.media.AudioManager;
           import android.media.AudioPlaybackConfiguration;
+          import android.media.audiofx.AudioEffect;
           import android.media.audiofx.BassBoost;
-          import android.media.audiofx.DynamicsProcessing;
           import android.media.audiofx.Equalizer;
           import android.media.audiofx.Virtualizer;
           import android.media.audiofx.Visualizer;
@@ -71,15 +127,12 @@ jobs:
               private Equalizer equalizer;
               private BassBoost bassBoost;
               private Virtualizer virtualizer;
-              private DynamicsProcessing dynamicsProcessing;
               private Visualizer visualizer;
               private boolean dspEnabled = true;
               private int lastMediaCount = 0;
+              private int masterOffsetMb = 0;
+              private final int[] bandGainsMb = new int[10];
               private AudioManager.AudioPlaybackCallback playbackCallback;
-
-              private static final float[] BAND_FREQS = new float[]{
-                  31f, 62f, 125f, 250f, 500f, 1000f, 2000f, 4000f, 8000f, 16000f
-              };
 
               public GlobalDspBridge(Context context, WebView webView) {
                   this.context = context;
@@ -110,6 +163,7 @@ jobs:
               }
 
               public void start() {
+                  startKeepAliveService();
                   initEffects();
                   if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && audioManager != null) {
                       try {
@@ -137,6 +191,27 @@ jobs:
                   }
                   startVisualizerSafe();
                   refreshActiveAudioState();
+              }
+
+              private void startKeepAliveService() {
+                  try {
+                      Intent svc = new Intent(context, DspForegroundService.class);
+                      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                          context.startForegroundService(svc);
+                      } else {
+                          context.startService(svc);
+                      }
+                  } catch (Throwable ignored) {}
+              }
+
+              private void broadcastSessionOpen(int sessionId) {
+                  try {
+                      Intent i = new Intent(AudioEffect.ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION);
+                      i.putExtra(AudioEffect.EXTRA_AUDIO_SESSION, sessionId);
+                      i.putExtra(AudioEffect.EXTRA_PACKAGE_NAME, context.getPackageName());
+                      i.putExtra(AudioEffect.EXTRA_CONTENT_TYPE, AudioEffect.CONTENT_TYPE_MUSIC);
+                      context.sendBroadcast(i);
+                  } catch (Throwable ignored) {}
               }
 
               @JavascriptInterface
@@ -169,48 +244,46 @@ jobs:
               }
 
               private void initEffects() {
-                  int effectPriority = 100;
+                  broadcastSessionOpen(0);
                   try {
-                      if (equalizer == null) {
-                          equalizer = new Equalizer(effectPriority, 0);
+                      if (equalizer != null) {
+                          try { equalizer.release(); } catch (Throwable ignored) {}
                       }
+                      equalizer = new Equalizer(0, 0);
                       equalizer.setEnabled(dspEnabled);
+                      applyAllEqBands();
                   } catch (Throwable ignored) {}
+
                   try {
-                      if (bassBoost == null) {
-                          bassBoost = new BassBoost(effectPriority, 0);
+                      if (bassBoost != null) {
+                          try { bassBoost.release(); } catch (Throwable ignored) {}
                       }
+                      bassBoost = new BassBoost(0, 0);
                       bassBoost.setEnabled(dspEnabled);
                   } catch (Throwable ignored) {}
+
                   try {
-                      if (virtualizer == null) {
-                          virtualizer = new Virtualizer(effectPriority, 0);
+                      if (virtualizer != null) {
+                          try { virtualizer.release(); } catch (Throwable ignored) {}
                       }
+                      virtualizer = new Virtualizer(0, 0);
                       virtualizer.setEnabled(dspEnabled);
                   } catch (Throwable ignored) {}
-                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                      try {
-                          if (dynamicsProcessing == null) {
-                              DynamicsProcessing.Config.Builder builder =
-                                  new DynamicsProcessing.Config.Builder(
-                                      DynamicsProcessing.VARIANT_FAVOR_FREQUENCY_RESOLUTION,
-                                      2,
-                                      true, 10,
-                                      true, 10,
-                                      true, 10,
-                                      true
-                                  );
-                              DynamicsProcessing.Config cfg = builder.build();
-                              for (int i = 0; i < 10; i++) {
-                                  DynamicsProcessing.EqBand band = new DynamicsProcessing.EqBand(true, BAND_FREQS[i], 0f);
-                                  cfg.setPreEqBandAllChannelsTo(i, band);
-                                  cfg.setPostEqBandAllChannelsTo(i, band);
-                              }
-                              dynamicsProcessing = new DynamicsProcessing(effectPriority, 0, cfg);
-                          }
-                          dynamicsProcessing.setEnabled(dspEnabled);
-                      } catch (Throwable ignored) {}
-                  }
+              }
+
+              private void applyAllEqBands() {
+                  if (equalizer == null) return;
+                  try {
+                      short numBands = equalizer.getNumberOfBands();
+                      short[] range = equalizer.getBandLevelRange();
+                      if (numBands <= 0 || range == null || range.length < 2) return;
+                      for (short b = 0; b < numBands; b++) {
+                          int srcIdx = Math.min(9, Math.round((b / (float) Math.max(1, numBands - 1)) * 9f));
+                          int combined = bandGainsMb[srcIdx] + masterOffsetMb;
+                          short clamped = (short) Math.max(range[0], Math.min(range[1], combined));
+                          equalizer.setBandLevel(b, clamped);
+                      }
+                  } catch (Throwable ignored) {}
               }
 
               public void startVisualizerSafe() {
@@ -258,9 +331,6 @@ jobs:
               @JavascriptInterface
               public void setDspEnabled(boolean enabled) {
                   dspEnabled = enabled;
-                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                      try { if (dynamicsProcessing != null) dynamicsProcessing.setEnabled(enabled); } catch (Throwable ignored) {}
-                  }
                   try { if (equalizer != null) equalizer.setEnabled(enabled); } catch (Throwable ignored) {}
                   try { if (bassBoost != null) bassBoost.setEnabled(enabled); } catch (Throwable ignored) {}
                   try { if (virtualizer != null) virtualizer.setEnabled(enabled); } catch (Throwable ignored) {}
@@ -268,12 +338,8 @@ jobs:
 
               @JavascriptInterface
               public void setMasterGain(int gainMb) {
-                  float db = Math.max(-24f, Math.min(12f, gainMb / 100f));
-                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && dynamicsProcessing != null) {
-                      try {
-                          dynamicsProcessing.setInputGainAllChannelsTo(db);
-                      } catch (Throwable ignored) {}
-                  }
+                  masterOffsetMb = Math.max(-1500, Math.min(1500, gainMb));
+                  applyAllEqBands();
               }
 
               @JavascriptInterface
@@ -296,27 +362,10 @@ jobs:
 
               @JavascriptInterface
               public void setEqBand(int bandIndex, int gainMb) {
-                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && dynamicsProcessing != null) {
-                      try {
-                          if (bandIndex >= 0 && bandIndex < 10) {
-                              float db = Math.max(-18f, Math.min(18f, gainMb / 100f));
-                              DynamicsProcessing.EqBand band =
-                                  new DynamicsProcessing.EqBand(true, BAND_FREQS[bandIndex], db);
-                              dynamicsProcessing.setPreEqBandAllChannelsTo(bandIndex, band);
-                          }
-                      } catch (Throwable ignored) {}
+                  if (bandIndex >= 0 && bandIndex < 10) {
+                      bandGainsMb[bandIndex] = Math.max(-1500, Math.min(1500, gainMb));
+                      applyAllEqBands();
                   }
-                  try {
-                      if (equalizer != null) {
-                          short numBands = equalizer.getNumberOfBands();
-                          if (numBands > 0) {
-                              short mapped = (short) Math.min(numBands - 1, Math.round((bandIndex / 9.0) * (numBands - 1)));
-                              short[] r = equalizer.getBandLevelRange();
-                              short clamped = (short) Math.max(r[0], Math.min(r[1], gainMb));
-                              equalizer.setBandLevel(mapped, clamped);
-                          }
-                      }
-                  } catch (Throwable ignored) {}
               }
 
               private void evalJs(final String js) {
@@ -339,7 +388,10 @@ jobs:
           if [ -f "$MANIFEST" ]; then
             sed -i 's/<manifest/<manifest xmlns:android="http:\/\/schemas.android.com\/apk\/res\/android"/g' "$MANIFEST"
             if ! grep -q "android.permission.RECORD_AUDIO" "$MANIFEST"; then
-              sed -i 's/<application/<uses-permission android:name="android.permission.RECORD_AUDIO" \/>\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" \/>\n    <application/' "$MANIFEST"
+              sed -i 's/<application/<uses-permission android:name="android.permission.RECORD_AUDIO" \/>\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" \/>\n    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" \/>\n    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" \/>\n    <application/' "$MANIFEST"
+            fi
+            if ! grep -q "DspForegroundService" "$MANIFEST"; then
+              sed -i 's/<\/application>/    <service android:name="com.livia.eq.DspForegroundService" android:enabled="true" android:exported="false" android:foregroundServiceType="mediaPlayback" \/>\n    <\/application>/' "$MANIFEST"
             fi
           fi
 
